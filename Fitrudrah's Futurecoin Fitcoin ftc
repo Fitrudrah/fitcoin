@@ -1,0 +1,24 @@
+# Fitrudrah’s Futurecoin (FTC)
+
+Fitrudrah’s Futurecoin is a fitness-focused digital currency where **1 calorie burned = 1 Fitcoin (FTC)**.  
+It integrates with the FitOwlSiTrack smartwatch, Fit Wallet, and FitWarrior ecosystem.
+
+Features:
+- Calories burned by users generate FTC rewards
+- Fast and immutable blockchain ledger
+- Wallet, trading, and exchange functionality
+- Secure, semi-decentralized network under FitRudrah ecosystem
+- Transparent reward system
+
+License: MIT License￼Enter
+// Example pseudo-code: reward based on calories burned
+int calculateFTCReward(int caloriesBurned) {
+    return caloriesBurned; // 1 calorie = 1 FTC
+}git add README.md src/<relevant_files>
+git commit -m "Integrate Fitrudrah's Futurecoin algorithm: 1 calorie = 1 FTC"
+git push origin fitrudrah-ftc-integration
+This pull request integrates Fitrudrah’s Futurecoin concept into Fitcoin:
+
+- Algorithm: 1 calorie burned = 1 Fitcoin (FTC)
+- Added conceptual function to calculate fitness-based reward
+- Updated README and project description to match FTC ecosystem
