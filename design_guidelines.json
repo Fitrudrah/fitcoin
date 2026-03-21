@@ -1,0 +1,175 @@
+{
+  "theme": "dark",
+  "project_context": {
+    "name": "Futurecoin Web4 Exchange",
+    "description": "A Kali-themed, Web4 blockchain-based crypto trading platform with AI contract address verification, real-time mining, and a global 2009+ crypto search ecosystem.",
+    "target_audience": "Crypto traders, Web4 enthusiasts, meme coin traders seeking transparency and verified contracts.",
+    "emotional_tone": "High-tech, secure, futuristic, raw terminal energy (Kali), elite cyberpunk."
+  },
+  "typography": {
+    "strategy": "The Editorial Future (Web3 / Gaming)",
+    "fonts": {
+      "heading": "Unbounded",
+      "body": "Outfit",
+      "monospace": "JetBrains Mono"
+    },
+    "rules": [
+      "Headings (>32px) MUST use `tracking-tighter` and `leading-none`.",
+      "Never use default fonts (Inter/Roboto) for headings.",
+      "Use `JetBrains Mono` for all crypto tickers, pricing data, wallets, and CA addresses.",
+      "Labels and overlines must be uppercase, text-xs, with `tracking-[0.2em]`."
+    ]
+  },
+  "colors": {
+    "archetype": "ELECTRIC & NEON (Kali Void Variant)",
+    "palette": {
+      "background": {
+        "base": "#030303",
+        "surface": "#0B0C10",
+        "glass": "rgba(11, 12, 16, 0.6)"
+      },
+      "text": {
+        "primary": "#FFFFFF",
+        "secondary": "#8B949E",
+        "muted": "#4B5563"
+      },
+      "brand": {
+        "primary": "#00E5FF",
+        "primary_hover": "#33EFFF",
+        "secondary": "#B026FF",
+        "accent": "#00FF41"
+      },
+      "system": {
+        "success": "#00FF41",
+        "warning": "#FFB800",
+        "error": "#FF3366",
+        "border": "#1A1D24",
+        "border_glow": "rgba(0, 229, 255, 0.2)"
+      }
+    },
+    "rules": [
+      "Use the 'Tinted Grey' rule: Neutral greys are tinted with subtle blue/cyan (#0B0C10).",
+      "NEVER use pure white backgrounds. This is a strict dark-mode-only (Kali) application.",
+      "Text over images or glass panels MUST have sufficient contrast, using text-shadows if needed.",
+      "Limit the primary color (#00E5FF) to main CTAs, active states, and AI verification success."
+    ]
+  },
+  "layouts": {
+    "spacing_scale": "p-1, p-2, p-4, p-6, p-8, p-12, p-16, p-24, p-32",
+    "grids": {
+      "dashboard": "MODE B: High Density Grid. grid-cols-1 md:grid-cols-3 lg:grid-cols-4. Use gap-4 or gap-6. Every pixel utilized, widgets must have h-full.",
+      "marketing": "MODE A: The 'Tetris' Grid. Extreme asymmetry, overlapping elements, wide gaps (gap-8 to gap-12)."
+    },
+    "rules": [
+      "Use generous spacing for marketing sections (p-24+).",
+      "Containers with borders must have internal padding (p-6 or p-8) to prevent text collision.",
+      "Mobile-first always: use max-h-[80vh] for images on mobile."
+    ]
+  },
+  "visual_enhancers": {
+    "surfaces": [
+      {
+        "type": "Glassmorphism (The 'Crystal' Variant)",
+        "usage": "Sticky headers, floating navs, modal overlays.",
+        "classes": "bg-[#0b0c10]/60 backdrop-blur-2xl backdrop-saturate-150 border border-white/10 shadow-[0_8px_32px_rgba(0,229,255,0.05)]"
+      },
+      {
+        "type": "Retro-Futurism (Terminal Look)",
+        "usage": "AI CA Verification tools, Mining console, Code/Contract address blocks.",
+        "classes": "bg-[#030303] border border-[#00FF41]/30 font-mono text-[#00FF41] shadow-[0_0_15px_rgba(0,255,65,0.1)_inset]"
+      },
+      {
+        "type": "Grid Borders (The 'Technical' Look)",
+        "usage": "Crypto asset lists, 2009+ coin tables.",
+        "classes": "border-collapse items with border-b border-[#1a1d24]"
+      }
+    ],
+    "textures": [
+      "Add a subtle CSS noise overlay to the main body background to give a raw, physical Web4 feel."
+    ]
+  },
+  "components": {
+    "buttons": {
+      "primary": "Sharp geometric edges or pill-shaped. bg-[#00E5FF] text-black font-bold hover:bg-[#33EFFF] hover:shadow-[0_0_20px_rgba(0,229,255,0.4)] transition-all duration-300",
+      "secondary": "bg-transparent border border-white/20 text-white hover:border-white/50 hover:bg-white/5 transition-all duration-300",
+      "terminal": "bg-[#00FF41]/10 border border-[#00FF41] text-[#00FF41] hover:bg-[#00FF41]/20 font-mono"
+    },
+    "inputs": {
+      "search": "Use the 'Tracing Beam' effect for the CA Verification input. bg-[#0B0C10] border-white/10 text-white focus:border-[#00E5FF] focus:ring-1 focus:ring-[#00E5FF] font-mono",
+      "dropdowns": "DO NOT use native HTML <select>. Use Shadcn Select with customized Kali-dark theme styling."
+    },
+    "cards": {
+      "dashboard_widget": "bg-[#0B0C10] border border-[#1A1D24] rounded-xl hover:-translate-y-1 hover:border-[#00E5FF]/30 transition-all duration-300"
+    }
+  },
+  "motion": {
+    "rules": [
+      "NEVER use `transition: all`. Target specific properties like `transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease`.",
+      "Use staggered entrance animations for the 2009+ crypto list using Framer Motion.",
+      "Hover states must be obvious: lift cards (-translate-y-1) and increase border opacity/color.",
+      "Include an infinite slow pulse animation on the 'Real-time Mining' status indicator."
+    ]
+  },
+  "3d_and_creative_libraries": [
+    {
+      "name": "react-fast-marquee",
+      "usage": "Use for live crypto tickers (prices scrolling horizontally) at the top or bottom of the screen."
+    },
+    {
+      "name": "framer-motion",
+      "usage": "For all UI transitions, bento grid entrance effects, and modal popups."
+    },
+    {
+      "name": "lucide-react",
+      "usage": "Default icon library. Use crisp, line-based icons."
+    },
+    {
+      "name": "recharts",
+      "usage": "For FTC trading charts and portfolio history. Customize to dark mode with #00E5FF lines."
+    }
+  ],
+  "media_and_images": {
+    "rules": [
+      "Use images to reinforce the 'Kali' Web4 cybernetic aesthetic.",
+      "Do not use placeholder text for missing images.",
+      "Ensure images do not overwhelm the UI; use them as background elements with overlays or in specific cards."
+    ],
+    "image_urls": [
+      {
+        "category": "hero_background",
+        "description": "Abstract blue/purple cube representing Web4 nodes and Futurecoin ecosystem.",
+        "url": "https://images.unsplash.com/photo-1720983415059-43ec4007cf97?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTJ8MHwxfHNlYXJjaHwzfHxmdXR1cmlzdGljJTIwYmxvY2tjaGFpbiUyMGFic3RyYWN0fGVufDB8fHx8MTc3NDExMDg2Mnww&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "ai_verification_concept",
+        "description": "Vibrant glowing 3D cube used for the AI Contract Address verification section.",
+        "url": "https://images.pexels.com/photos/5011647/pexels-photo-5011647.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+      },
+      {
+        "category": "trading_hub",
+        "description": "Computer screen with line graph for the Exchange background.",
+        "url": "https://images.unsplash.com/photo-1634097537825-b446635b2f7f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNzl8MHwxfHNlYXJjaHwyfHxjcnlwdG8lMjB0cmFkaW5nJTIwZGFya3xlbnwwfHx8fDE3NzQxMTA4NjN8MA&ixlib=rb-4.1.0&q=85"
+      },
+      {
+        "category": "cyberpunk_terminal",
+        "description": "Abstract blue grid for the mining/rewards interface background.",
+        "url": "https://images.unsplash.com/photo-1768330187404-59e46cf222c9?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NDh8MHwxfHNlYXJjaHwxfHxjeWJlcnB1bmslMjBncmlkfGVufDB8fHx8MTc3NDExMDg3NXww&ixlib=rb-4.1.0&q=85"
+      }
+    ]
+  },
+  "general_ui_ux_guidelines": [
+    "NEVER use complete transparent backgrounds for headers, overlays, or dropdowns. ALWAYS use a solid color or heavy backdrop-blur to maintain readability.",
+    "Data tabular layouts MUST have strict alignment. Numbers/prices align right, text/names align left. Use tabular-nums in Tailwind.",
+    "Use 'sonner' for toast notifications, configured to a dark/cyberpunk theme.",
+    "All interactive elements MUST have `data-testid` attributes (kebab-case, role-based)."
+  ],
+  "instructions_to_main_agent": [
+    "You are building a React application using .js/.jsx (NOT .tsx).",
+    "Use standard export functions for pages and named exports for components.",
+    "Implement Shadcn/UI primitives heavily but strip their default 'Vercel look'. Overwrite with the dark Kali theme colors.",
+    "Ensure 'react-router-dom' is set up with routes for: /, /dashboard, /exchange, /mining, /verify-ca.",
+    "MOCK the Web3 Wallet connection flow and AI CA Verification logic using `setTimeout` and random hashes to simulate the experience.",
+    "For the 2009+ crypto search, create a mock array of 10-15 well-known coins (BTC, ETH, DOGE, PEPE, FTC) with fake real-time fluctuating prices.",
+    "Use `recharts` for the trading dashboard to visualize a mock candlestick or line chart."
+  ]
+}
