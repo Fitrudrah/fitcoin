@@ -127,12 +127,12 @@ export default function LandingPage() {
               {isConnected ? 'Connected' : 'Get Started'}
             </Button>
             <Button
-              onClick={() => navigate('/verify')}
+              onClick={() => navigate('/ftccheck')}
               className="bg-transparent border border-white/20 text-white font-bold text-lg px-12 py-6 hover:border-white/50 hover:bg-white/5 transition-all duration-300 rounded-lg"
-              data-testid="verify-contract-btn"
+              data-testid="ftccheck-btn"
             >
               <Shield className="w-5 h-5 mr-2" />
-              Verify Contract
+              FtcCheck Scanner
             </Button>
           </div>
         </motion.div>

@@ -53,12 +53,12 @@ export default function Navbar() {
             <span className="hidden md:inline">Mining</span>
           </Link>
           <Link 
-            to="/verify" 
+            to="/ftccheck" 
             className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors duration-300"
-            data-testid="nav-verify"
+            data-testid="nav-ftccheck"
           >
             <Shield className="w-4 h-4" />
-            <span className="hidden md:inline">Verify</span>
+            <span className="hidden md:inline">FtcCheck</span>
           </Link>
 
           {isConnected && (

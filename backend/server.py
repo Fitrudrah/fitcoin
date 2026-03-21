@@ -269,26 +269,50 @@ async def get_mining_stats(address: str = Depends(get_current_user)):
         "average_per_session": round(total_ftc / total_sessions, 4) if total_sessions > 0 else 0
     }
 
-# Contract Verification
+# Contract Verification - REAL BLOCKCHAIN ANALYSIS
 @api_router.post("/verify/contract")
 async def verify_contract(verification: ContractVerification):
-    await asyncio.sleep(1)
-    
-    import random
-    is_verified = random.choice([True, True, True, False])
-    
-    return {
-        "contract_address": verification.contract_address,
-        "blockchain": verification.blockchain,
-        "verified": is_verified,
-        "verification_status": "AI_VERIFIED" if is_verified else "SUSPICIOUS",
-        "risk_score": random.randint(0, 100) if not is_verified else random.randint(85, 100),
-        "details": {
-            "contract_age_days": random.randint(1, 365),
-            "transaction_count": random.randint(100, 10000),
-            "holder_count": random.randint(50, 5000)
-        }
-    }
+    try:
+        from rugcheck_service import RugCheckService
+        
+        rugcheck = RugCheckService()
+        
+        # Perform full blockchain analysis
+        analysis = rugcheck.full_analysis(
+            contract_address=verification.contract_address,
+            blockchain=verification.blockchain.lower()
+        )
+        
+        return analysis
+        
+    except Exception as e:
+        logging.error(f"Contract verification error: {str(e)}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Verification failed: {str(e)}"
+        )
+
+# FtcCheck - Full Token Analysis
+@api_router.post("/ftccheck/scan")
+async def ftccheck_scan(verification: ContractVerification):
+    """Complete RugCheck-style token analysis"""
+    try:
+        from rugcheck_service import RugCheckService
+        
+        rugcheck = RugCheckService()
+        analysis = rugcheck.full_analysis(
+            contract_address=verification.contract_address,
+            blockchain=verification.blockchain.lower()
+        )
+        
+        return analysis
+        
+    except Exception as e:
+        logging.error(f"FtcCheck scan error: {str(e)}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Scan failed: {str(e)}"
+        )
 
 # Transactions
 @api_router.get("/transactions")

@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import Exchange from './pages/Exchange';
 import Mining from './pages/Mining';
 import VerifyCA from './pages/VerifyCA';
+import FtcCheck from './pages/FtcCheck';
 import { Toaster } from 'sonner';
 import '@/App.css';
 
@@ -29,6 +30,7 @@ function App() {
           <Route path="/exchange" element={<Exchange />} />
           <Route path="/mining" element={<Mining />} />
           <Route path="/verify" element={<VerifyCA />} />
+          <Route path="/ftccheck" element={<FtcCheck />} />
         </Routes>
       </BrowserRouter>
     </div>
