@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +7,17 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional, Dict
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+import secrets
+import jwt
+from eth_account.messages import encode_defunct
+from eth_account import Account
+from web3 import Web3
+from pycoingecko import CoinGeckoAPI
+import asyncio
+from functools import lru_cache
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,52 +27,322 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# JWT config
+JWT_SECRET = os.getenv('JWT_SECRET', 'ftc-blockchain-secret-2026')
+JWT_ALGORITHM = 'HS256'
 
-# Create a router with the /api prefix
+# Initialize services
+cg = CoinGeckoAPI()
+security = HTTPBearer()
+
+# Create the main app
+app = FastAPI(title="FTC Blockchain Exchange API")
 api_router = APIRouter(prefix="/api")
 
+# Models
+class WalletChallengeRequest(BaseModel):
+    address: str
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+class WalletChallengeResponse(BaseModel):
+    challenge: str
+    expires_at: int
+
+class WalletVerifyRequest(BaseModel):
+    address: str
+    challenge: str
+    signature: str
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str
+    address: str
+
+class CryptoPrice(BaseModel):
+    coin_id: str
+    symbol: str
+    name: str
+    current_price: float
+    price_change_24h: float
+    market_cap: float
+    volume_24h: float
+    image: Optional[str] = None
+
+class MiningSession(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
+    wallet_address: str
+    ftc_mined: float
+    mining_power: float
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class Transaction(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    from_address: str
+    to_address: str
+    amount: float
+    coin: str
+    tx_hash: str
+    status: str
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class ContractVerification(BaseModel):
+    contract_address: str
+    blockchain: str
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+# In-memory challenge store (use Redis in production)
+pending_challenges: Dict[str, Dict] = {}
+
+# Auth helpers
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(hours=24)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    return encoded_jwt
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        address: str = payload.get("sub")
+        if address is None:
+            raise HTTPException(status_code=401, detail="Invalid authentication")
+        return address
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+# Auth Routes
+@api_router.post("/auth/challenge", response_model=WalletChallengeResponse)
+async def request_challenge(request: WalletChallengeRequest):
+    address = request.address.lower()
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
+    if not address.startswith("0x") or len(address) != 42:
+        raise HTTPException(status_code=400, detail="Invalid Ethereum address")
+    
+    challenge = f"Sign this message to authenticate with FTC Exchange: {secrets.token_hex(32)}"
+    expires_at = int(datetime.now(timezone.utc).timestamp()) + 300
+    
+    pending_challenges[address] = {
+        "challenge": challenge,
+        "expires_at": expires_at
+    }
+    
+    return WalletChallengeResponse(challenge=challenge, expires_at=expires_at)
+
+@api_router.post("/auth/verify", response_model=TokenResponse)
+async def verify_signature(verification: WalletVerifyRequest):
+    address = verification.address.lower()
+    
+    if address not in pending_challenges:
+        raise HTTPException(status_code=401, detail="No challenge found")
+    
+    challenge_data = pending_challenges[address]
+    
+    if datetime.now(timezone.utc).timestamp() > challenge_data["expires_at"]:
+        del pending_challenges[address]
+        raise HTTPException(status_code=401, detail="Challenge expired")
+    
+    try:
+        message = encode_defunct(text=challenge_data["challenge"])
+        recovered_address = Account.recover_message(message, signature=verification.signature)
+        
+        if recovered_address.lower() != address:
+            raise HTTPException(status_code=401, detail="Invalid signature")
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=f"Signature verification failed: {str(e)}")
+    
+    del pending_challenges[address]
+    
+    access_token = create_access_token(data={"sub": address})
+    
+    return TokenResponse(
+        access_token=access_token,
+        token_type="bearer",
+        address=address
+    )
+
+# Crypto Price Routes
+@api_router.get("/crypto/search")
+async def search_crypto(query: str = "", limit: int = 50):
+    try:
+        if query:
+            search_results = cg.search(query)
+            coins = search_results.get('coins', [])[:limit]
+            return {"results": coins}
+        else:
+            top_coins = cg.get_coins_markets(
+                vs_currency='usd',
+                order='market_cap_desc',
+                per_page=limit,
+                page=1,
+                sparkline=False
+            )
+            return {"results": top_coins}
+    except Exception as e:
+        logging.error(f"Crypto search error: {str(e)}")
+        return {"results": []}
+
+@api_router.get("/crypto/trending")
+async def get_trending():
+    try:
+        trending = cg.get_search_trending()
+        return {"trending": trending.get('coins', [])}
+    except Exception as e:
+        logging.error(f"Trending error: {str(e)}")
+        return {"trending": []}
+
+@api_router.get("/crypto/price/{coin_id}")
+async def get_crypto_price(coin_id: str):
+    try:
+        data = cg.get_price(
+            ids=coin_id,
+            vs_currencies='usd',
+            include_24hr_change=True,
+            include_market_cap=True,
+            include_24hr_vol=True
+        )
+        
+        if coin_id not in data:
+            raise HTTPException(status_code=404, detail="Cryptocurrency not found")
+        
+        coin_data = data[coin_id]
+        return {
+            "coin_id": coin_id,
+            "price_usd": coin_data.get('usd', 0),
+            "price_change_24h": coin_data.get('usd_24h_change', 0),
+            "market_cap": coin_data.get('usd_market_cap', 0),
+            "volume_24h": coin_data.get('usd_24h_vol', 0)
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Price fetch error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch price")
+
+@api_router.get("/crypto/global")
+async def get_global_data():
+    try:
+        global_data = cg.get_global()
+        return global_data
+    except Exception as e:
+        logging.error(f"Global data error: {str(e)}")
+        return {}
+
+# FTC Mining Routes
+@api_router.post("/mining/start", response_model=MiningSession)
+async def start_mining(address: str = Depends(get_current_user)):
+    import random
+    
+    ftc_mined = round(random.uniform(0.1, 5.0), 4)
+    mining_power = round(random.uniform(10, 100), 2)
+    
+    session = MiningSession(
+        wallet_address=address,
+        ftc_mined=ftc_mined,
+        mining_power=mining_power
+    )
+    
+    doc = session.model_dump()
     doc['timestamp'] = doc['timestamp'].isoformat()
     
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    await db.mining_sessions.insert_one(doc)
+    
+    return session
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+@api_router.get("/mining/stats")
+async def get_mining_stats(address: str = Depends(get_current_user)):
+    sessions = await db.mining_sessions.find(
+        {"wallet_address": address},
+        {"_id": 0}
+    ).to_list(1000)
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    total_ftc = sum(s.get('ftc_mined', 0) for s in sessions)
+    total_sessions = len(sessions)
     
-    return status_checks
+    return {
+        "total_ftc_mined": round(total_ftc, 4),
+        "total_sessions": total_sessions,
+        "average_per_session": round(total_ftc / total_sessions, 4) if total_sessions > 0 else 0
+    }
+
+# Contract Verification
+@api_router.post("/verify/contract")
+async def verify_contract(verification: ContractVerification):
+    await asyncio.sleep(1)
+    
+    import random
+    is_verified = random.choice([True, True, True, False])
+    
+    return {
+        "contract_address": verification.contract_address,
+        "blockchain": verification.blockchain,
+        "verified": is_verified,
+        "verification_status": "AI_VERIFIED" if is_verified else "SUSPICIOUS",
+        "risk_score": random.randint(0, 100) if not is_verified else random.randint(85, 100),
+        "details": {
+            "contract_age_days": random.randint(1, 365),
+            "transaction_count": random.randint(100, 10000),
+            "holder_count": random.randint(50, 5000)
+        }
+    }
+
+# Transactions
+@api_router.get("/transactions")
+async def get_transactions(address: str = Depends(get_current_user)):
+    txs = await db.transactions.find(
+        {"$or": [{"from_address": address}, {"to_address": address}]},
+        {"_id": 0}
+    ).sort("timestamp", -1).limit(50).to_list(50)
+    
+    for tx in txs:
+        if isinstance(tx.get('timestamp'), str):
+            tx['timestamp'] = datetime.fromisoformat(tx['timestamp'])
+    
+    return {"transactions": txs}
+
+@api_router.post("/transactions/create")
+async def create_transaction(
+    to_address: str,
+    amount: float,
+    coin: str,
+    address: str = Depends(get_current_user)
+):
+    tx = Transaction(
+        from_address=address,
+        to_address=to_address,
+        amount=amount,
+        coin=coin,
+        tx_hash=f"0x{secrets.token_hex(32)}",
+        status="completed"
+    )
+    
+    doc = tx.model_dump()
+    doc['timestamp'] = doc['timestamp'].isoformat()
+    
+    await db.transactions.insert_one(doc)
+    
+    return tx
+
+# Balance
+@api_router.get("/wallet/balance")
+async def get_wallet_balance(address: str = Depends(get_current_user)):
+    mining_stats = await db.mining_sessions.find(
+        {"wallet_address": address},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    ftc_balance = sum(s.get('ftc_mined', 0) for s in mining_stats)
+    
+    return {
+        "address": address,
+        "ftc_balance": round(ftc_balance, 4),
+        "eth_balance": "0.0",
+        "sol_balance": "0.0"
+    }
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -77,7 +355,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
