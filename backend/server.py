@@ -314,6 +314,48 @@ async def ftccheck_scan(verification: ContractVerification):
             detail=f"Scan failed: {str(e)}"
         )
 
+# Ecosystem Integration - AI-Powered Address Fetching
+@api_router.get("/ecosystem/scan")
+async def scan_ecosystem():
+    """Scan all FTC ecosystem websites for blockchain addresses"""
+    try:
+        from ecosystem_verifier import EcosystemVerifier
+        
+        verifier = EcosystemVerifier()
+        results = await verifier.scan_and_verify_ecosystem()
+        
+        return results
+        
+    except Exception as e:
+        logging.error(f"Ecosystem scan error: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Ecosystem scan failed: {str(e)}"
+        )
+
+@api_router.post("/ecosystem/verify-batch")
+async def verify_address_batch(addresses: List[Dict]):
+    """Batch verify multiple addresses from ecosystem"""
+    try:
+        from ecosystem_verifier import EcosystemVerifier
+        
+        verifier = EcosystemVerifier()
+        results = await verifier.verify_address_batch(addresses)
+        
+        return {
+            "total_addresses": len(addresses),
+            "verified": len([r for r in results if r['status'] == 'verified']),
+            "failed": len([r for r in results if r['status'] == 'failed']),
+            "results": results
+        }
+        
+    except Exception as e:
+        logging.error(f"Batch verification error: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Batch verification failed: {str(e)}"
+        )
+
 # Transactions
 @api_router.get("/transactions")
 async def get_transactions(address: str = Depends(get_current_user)):

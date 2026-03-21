@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Home, BarChart3, Zap, Shield, LogOut } from 'lucide-react';
+import { Home, BarChart3, Zap, Shield, LogOut, Globe } from 'lucide-react';
 import { Button } from './ui/button';
 import { WalletService } from '../services/wallet';
 
@@ -59,6 +59,14 @@ export default function Navbar() {
           >
             <Shield className="w-4 h-4" />
             <span className="hidden md:inline">FtcCheck</span>
+          </Link>
+          <Link 
+            to="/ecosystem" 
+            className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors duration-300"
+            data-testid="nav-ecosystem"
+          >
+            <Globe className="w-4 h-4" />
+            <span className="hidden md:inline">Ecosystem</span>
           </Link>
 
           {isConnected && (
