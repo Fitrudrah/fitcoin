@@ -226,9 +226,25 @@ export default function Mining() {
           <h1 className="text-4xl font-['Unbounded'] font-bold tracking-tighter mb-2" data-testid="mining-title">
             <span className="text-[#00E5FF]">FTC</span> Mining Pool
           </h1>
-          <p className="text-[#8B949E] font-['Outfit'] mb-8">
-            Tap to mine FTC for 3 hours • Auto-claim to FitWallet every 60 seconds
+          <p className="text-[#8B949E] font-['Outfit'] mb-4">
+            Tap once to mine FTC for 3 hours • Auto-transfer to FitWallet every 60 seconds
           </p>
+          
+          {/* Mining Instructions */}
+          <div className="flex flex-wrap gap-4 mb-8">
+            <div className="flex items-center gap-2 px-4 py-2 bg-[#00FF41]/10 border border-[#00FF41]/30 rounded-full">
+              <span className="text-lg">👆</span>
+              <span className="text-sm text-[#00FF41]">Single tap = Start 3hr mining</span>
+            </div>
+            <div className="flex items-center gap-2 px-4 py-2 bg-[#FFB800]/10 border border-[#FFB800]/30 rounded-full">
+              <span className="text-lg">⏱️</span>
+              <span className="text-sm text-[#FFB800]">Auto-claim every 60 sec</span>
+            </div>
+            <div className="flex items-center gap-2 px-4 py-2 bg-[#B026FF]/10 border border-[#B026FF]/30 rounded-full">
+              <span className="text-lg">💰</span>
+              <span className="text-sm text-[#B026FF]">FTC → FitWallet (Send/Receive/Exchange)</span>
+            </div>
+          </div>
 
           {/* Wallet Balance Card */}
           <Card className="bg-gradient-to-r from-[#00E5FF]/10 to-[#B026FF]/10 border-[#00E5FF]/30 mb-6">
@@ -361,11 +377,11 @@ export default function Mining() {
                 {!isMining ? (
                   <Button
                     onClick={startMining}
-                    className="col-span-2 bg-[#00FF41]/10 border border-[#00FF41] text-[#00FF41] hover:bg-[#00FF41]/20 font-bold text-lg py-6 transition-all duration-300"
+                    className="col-span-2 bg-[#00FF41]/10 border-2 border-[#00FF41] text-[#00FF41] hover:bg-[#00FF41]/20 font-bold text-lg py-8 transition-all duration-300 animate-pulse"
                     data-testid="mine-btn"
                   >
-                    <Zap className="w-5 h-5 mr-2" />
-                    TAP TO START MINING (3 Hours)
+                    <Zap className="w-6 h-6 mr-2" />
+                    👆 TAP ONCE TO START 3-HOUR MINING
                   </Button>
                 ) : (
                   <>
@@ -386,6 +402,21 @@ export default function Mining() {
                   </>
                 )}
               </div>
+              
+              {/* Auto Transfer Info */}
+              {isMining && (
+                <div className="mt-4 p-4 bg-gradient-to-r from-[#00E5FF]/10 to-[#B026FF]/10 border border-[#00E5FF]/30 rounded-lg">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-[#8B949E]">Auto-transfer to FitWallet in:</span>
+                    <span className="font-['JetBrains Mono'] font-bold text-[#00E5FF]">
+                      {60 - Math.floor((Date.now() - (lastClaimTime || Date.now())) / 1000) % 60}s
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#8B949E] mt-2">
+                    Mining runs for 3 hours continuously. FTC auto-transfers to your wallet every 60 seconds for Send/Receive/Exchange.
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
 

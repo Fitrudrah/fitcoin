@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, AlertTriangle, CheckCircle, XCircle, TrendingUp, Users, Lock, Clock, Activity, Search, AlertCircle } from 'lucide-react';
+import { Shield, AlertTriangle, CheckCircle, XCircle, TrendingUp, Users, Lock, Clock, Activity, Search, AlertCircle, ExternalLink } from 'lucide-react';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -9,6 +9,32 @@ import api from '../services/api';
 import Navbar from '../components/Navbar';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
+
+// Trading platform URLs by chain
+const TRADING_PLATFORMS = {
+  solana: [
+    { name: 'Jupiter', url: (address) => `https://jup.ag/swap/SOL-${address}`, icon: '🪐' },
+    { name: 'Birdeye', url: (address) => `https://birdeye.so/token/${address}?chain=solana`, icon: '🦅' },
+    { name: 'DexScreener', url: (address) => `https://dexscreener.com/solana/${address}`, icon: '📊' }
+  ],
+  ethereum: [
+    { name: 'Uniswap', url: (address) => `https://app.uniswap.org/explore/tokens/ethereum/${address}`, icon: '🦄' },
+    { name: 'DexScreener', url: (address) => `https://dexscreener.com/ethereum/${address}`, icon: '📊' },
+    { name: 'Etherscan', url: (address) => `https://etherscan.io/token/${address}`, icon: '🔍' }
+  ],
+  bsc: [
+    { name: 'PancakeSwap', url: (address) => `https://pancakeswap.finance/swap?outputCurrency=${address}`, icon: '🥞' },
+    { name: 'DexScreener', url: (address) => `https://dexscreener.com/bsc/${address}`, icon: '📊' },
+    { name: 'BscScan', url: (address) => `https://bscscan.com/token/${address}`, icon: '🔍' }
+  ],
+  polygon: [
+    { name: 'QuickSwap', url: (address) => `https://quickswap.exchange/#/swap?outputCurrency=${address}`, icon: '⚡' },
+    { name: 'DexScreener', url: (address) => `https://dexscreener.com/polygon/${address}`, icon: '📊' }
+  ],
+  fcoin: [
+    { name: 'FTC Exchange', url: (address) => `https://futurecoin-exchange.preview.emergentagent.com/?token=${address}`, icon: '💎' }
+  ]
+};
 
 export default function FtcCheck() {
   const [contractAddress, setContractAddress] = useState('');
@@ -35,6 +61,11 @@ export default function FtcCheck() {
     } finally {
       setIsScanning(false);
     }
+  };
+
+  const getTradingPlatforms = () => {
+    const chain = analysis?.chain_searched || analysis?.token_info?.blockchain || blockchain;
+    return TRADING_PLATFORMS[chain?.toLowerCase()] || TRADING_PLATFORMS.ethereum;
   };
 
   const getRiskColor = (level) => {
@@ -217,6 +248,28 @@ export default function FtcCheck() {
                   <div className="mt-6 p-4 bg-[#030303] rounded-lg border border-[#1A1D24]">
                     <div className="text-xs text-[#8B949E] uppercase tracking-wider mb-2">Contract Address</div>
                     <div className="font-['JetBrains Mono'] text-sm break-all">{analysis.token_info.contract_address}</div>
+                  </div>
+                  
+                  {/* Trading Platform Links */}
+                  <div className="mt-6">
+                    <div className="text-xs text-[#8B949E] uppercase tracking-wider mb-3">Trade / View on</div>
+                    <div className="flex flex-wrap gap-2">
+                      {getTradingPlatforms().map((platform, idx) => (
+                        <Button
+                          key={idx}
+                          variant="outline"
+                          className="bg-[#00E5FF]/10 border border-[#00E5FF]/30 hover:bg-[#00E5FF]/20 text-[#00E5FF]"
+                          onClick={() => {
+                            window.open(platform.url(analysis.token_info.contract_address), '_blank');
+                            toast.success(`Opening ${platform.name}`);
+                          }}
+                        >
+                          <span className="mr-2">{platform.icon}</span>
+                          {platform.name}
+                          <ExternalLink className="w-3 h-3 ml-2" />
+                        </Button>
+                      ))}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
