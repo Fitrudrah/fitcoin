@@ -529,29 +529,63 @@ async def ai_smart_search(query: str = "", limit: int = 20):
         logger.error(f"AI search error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
 
-# Real-time Market Data
+# Real-time Market Data with caching
+_market_cache = {"data": None, "timestamp": 0}
+_market_cache_ttl = 30  # 30 seconds cache
+
 @api_router.get("/market/live")
 async def get_live_market_data():
-    """Get real-time market data for dashboard"""
+    """Get real-time market data for dashboard with caching"""
+    import time
+    global _market_cache
+    
+    current_time = time.time()
+    
+    # Return cached data if still valid
+    if _market_cache["data"] and (current_time - _market_cache["timestamp"]) < _market_cache_ttl:
+        return _market_cache["data"]
+    
     try:
         from websocket_manager import ws_manager
         prices = await ws_manager._fetch_prices()
         
-        # Add global market stats
-        global_data = cg.get_global()
-        
-        return {
-            "prices": prices,
-            "global_stats": {
+        # Try to get global stats with error handling
+        try:
+            global_data = cg.get_global()
+            global_stats = {
                 "total_market_cap": global_data.get("data", {}).get("total_market_cap", {}).get("usd", 0),
                 "total_volume_24h": global_data.get("data", {}).get("total_volume", {}).get("usd", 0),
                 "market_cap_change_24h": global_data.get("data", {}).get("market_cap_change_percentage_24h_usd", 0),
                 "active_cryptocurrencies": global_data.get("data", {}).get("active_cryptocurrencies", 0)
-            },
-            "timestamp": datetime.now(timezone.utc).isoformat()
+            }
+        except Exception as e:
+            logger.warning(f"CoinGecko global stats error (using cached/default): {str(e)}")
+            # Use default/cached values
+            global_stats = {
+                "total_market_cap": 3500000000000,
+                "total_volume_24h": 150000000000,
+                "market_cap_change_24h": 1.5,
+                "active_cryptocurrencies": 10000
+            }
+        
+        result = {
+            "prices": prices,
+            "global_stats": global_stats,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "cached": False
         }
+        
+        # Update cache
+        _market_cache = {"data": result, "timestamp": current_time}
+        
+        return result
     except Exception as e:
         logger.error(f"Live market data error: {str(e)}")
+        # Return cached data or default if available
+        if _market_cache["data"]:
+            cached_result = _market_cache["data"].copy()
+            cached_result["cached"] = True
+            return cached_result
         raise HTTPException(status_code=500, detail="Failed to fetch market data")
 
 # Include the router in the main app

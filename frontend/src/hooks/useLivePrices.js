@@ -6,11 +6,36 @@ export function useLivePrices() {
   const [prices, setPrices] = useState([]);
   const [isConnected, setIsConnected] = useState(false);
   const [lastUpdate, setLastUpdate] = useState(null);
+  const [error, setError] = useState(null);
   const wsRef = useRef(null);
   const reconnectTimeoutRef = useRef(null);
+  const reconnectAttempts = useRef(0);
+  const maxReconnectAttempts = 5;
+
+  // Fallback to REST API when WebSocket fails
+  const fetchPricesREST = useCallback(async () => {
+    try {
+      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/market/live`);
+      if (response.ok) {
+        const data = await response.json();
+        setPrices(data.prices?.coins || []);
+        setLastUpdate(data.timestamp);
+        setError(null);
+      }
+    } catch (e) {
+      console.error('REST fallback error:', e);
+    }
+  }, []);
 
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
+    if (reconnectAttempts.current >= maxReconnectAttempts) {
+      console.log('Max reconnect attempts reached, using REST fallback');
+      fetchPricesREST();
+      // Set up polling fallback
+      const pollInterval = setInterval(fetchPricesREST, 15000);
+      return () => clearInterval(pollInterval);
+    }
 
     try {
       wsRef.current = new WebSocket(WS_URL);
@@ -18,6 +43,8 @@ export function useLivePrices() {
       wsRef.current.onopen = () => {
         console.log('WebSocket connected');
         setIsConnected(true);
+        setError(null);
+        reconnectAttempts.current = 0;
       };
 
       wsRef.current.onmessage = (event) => {
@@ -35,18 +62,24 @@ export function useLivePrices() {
       wsRef.current.onclose = () => {
         console.log('WebSocket disconnected');
         setIsConnected(false);
-        // Reconnect after 5 seconds
-        reconnectTimeoutRef.current = setTimeout(connect, 5000);
+        reconnectAttempts.current++;
+        // Reconnect after increasing delay (exponential backoff)
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts.current), 30000);
+        reconnectTimeoutRef.current = setTimeout(connect, delay);
       };
 
       wsRef.current.onerror = (error) => {
         console.error('WebSocket error:', error);
+        setError('Connection failed');
         wsRef.current?.close();
       };
     } catch (error) {
       console.error('WebSocket connection error:', error);
+      setError('Connection failed');
+      // Fallback to REST
+      fetchPricesREST();
     }
-  }, []);
+  }, [fetchPricesREST]);
 
   const disconnect = useCallback(() => {
     if (reconnectTimeoutRef.current) {
@@ -81,6 +114,7 @@ export function useLivePrices() {
     prices,
     isConnected,
     lastUpdate,
+    error,
     reconnect: connect
   };
 }
