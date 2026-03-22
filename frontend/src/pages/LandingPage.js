@@ -3,30 +3,82 @@ import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Sparkles, Shield, Zap, Search, TrendingUp, Wallet } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { WalletService } from '../services/wallet';
+import { Input } from '../components/ui/input';
+import { Card, CardContent } from '../components/ui/card';
+import { FitWalletService } from '../services/fitwallet';
 import { toast } from 'sonner';
 
 export default function LandingPage() {
   const navigate = useNavigate();
   const [isConnecting, setIsConnecting] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup' | 'forgot'
+  
+  // Form states
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
 
   useEffect(() => {
-    setIsConnected(WalletService.isConnected());
+    setIsConnected(FitWalletService.isConnected());
   }, []);
 
-  const handleConnect = async () => {
+  const handleSignup = async (e) => {
+    e.preventDefault();
     setIsConnecting(true);
     try {
-      const { address, signer } = await WalletService.connectMetaMask();
-      await WalletService.authenticateWallet(address, signer);
+      const result = await FitWalletService.signup(name, email, password);
       setIsConnected(true);
-      toast.success('Wallet connected successfully!');
+      setShowAuthModal(false);
+      toast.success(`FitWallet created! Address: ${result.user.ftc_address.slice(0, 10)}...`);
       setTimeout(() => navigate('/dashboard'), 500);
     } catch (error) {
       toast.error(error.message);
     } finally {
       setIsConnecting(false);
+    }
+  };
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setIsConnecting(true);
+    try {
+      const result = await FitWalletService.login(email, password);
+      setIsConnected(true);
+      setShowAuthModal(false);
+      toast.success('Login successful!');
+      setTimeout(() => navigate('/dashboard'), 500);
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
+  const handleForgotPassword = async (e) => {
+    e.preventDefault();
+    try {
+      const result = await FitWalletService.forgotPassword(email);
+      setOtpSent(true);
+      toast.success(`OTP sent! Your OTP: ${result.otp}`); // DEV ONLY
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    try {
+      await FitWalletService.resetPassword(email, otp, newPassword);
+      setAuthMode('login');
+      setOtpSent(false);
+      toast.success('Password reset successful!');
+    } catch (error) {
+      toast.error(error.message);
     }
   };
 

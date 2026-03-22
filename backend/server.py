@@ -500,6 +500,10 @@ async def get_wallet_balance(address: str = Depends(get_current_user)):
 # Include the router in the main app
 app.include_router(api_router)
 
+# Include FitWallet router
+from fitwallet_routes import fitwallet_router
+app.include_router(fitwallet_router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
