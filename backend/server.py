@@ -88,7 +88,7 @@ class Transaction(BaseModel):
 
 class ContractVerification(BaseModel):
     contract_address: str
-    blockchain: str
+    blockchain: Optional[str] = 'auto'  # auto-detect by default
 
 # In-memory challenge store (use Redis in production)
 pending_challenges: Dict[str, Dict] = {}
@@ -292,17 +292,21 @@ async def verify_contract(verification: ContractVerification):
             detail=f"Verification failed: {str(e)}"
         )
 
-# FtcCheck - Full Token Analysis
+# FtcCheck - Full Token Analysis (FIXED for Solana)
 @api_router.post("/ftccheck/scan")
 async def ftccheck_scan(verification: ContractVerification):
-    """Complete RugCheck-style token analysis"""
+    """Complete token analysis with auto blockchain detection"""
     try:
-        from rugcheck_service import RugCheckService
+        from rugcheck_service_v2 import RugCheckServiceV2
         
-        rugcheck = RugCheckService()
+        rugcheck = RugCheckServiceV2()
+        
+        # Auto-detect blockchain or use specified
+        blockchain = verification.blockchain.lower() if verification.blockchain else 'auto'
+        
         analysis = rugcheck.full_analysis(
             contract_address=verification.contract_address,
-            blockchain=verification.blockchain.lower()
+            blockchain=blockchain
         )
         
         return analysis
@@ -312,6 +316,48 @@ async def ftccheck_scan(verification: ContractVerification):
         raise HTTPException(
             status_code=400,
             detail=f"Scan failed: {str(e)}"
+        )
+
+# Real-time AI Search
+@api_router.get("/search/tokens")
+async def search_tokens(query: str):
+    """Real-time AI-powered token search"""
+    try:
+        from unified_scanner import UnifiedBlockchainScanner
+        
+        scanner = UnifiedBlockchainScanner()
+        results = scanner.search_token_realtime(query)
+        
+        return {
+            "query": query,
+            "results": results,
+            "total": len(results)
+        }
+        
+    except Exception as e:
+        logging.error(f"Search error: {str(e)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Search failed: {str(e)}"
+        )
+
+# Transaction Hash Lookup
+@api_router.get("/transaction/{tx_hash}")
+async def get_transaction(tx_hash: str, blockchain: Optional[str] = None):
+    """Get transaction information by hash"""
+    try:
+        from unified_scanner import UnifiedBlockchainScanner
+        
+        scanner = UnifiedBlockchainScanner()
+        tx_info = scanner.get_transaction_info(tx_hash, blockchain)
+        
+        return tx_info
+        
+    except Exception as e:
+        logging.error(f"Transaction lookup error: {str(e)}")
+        raise HTTPException(
+            status_code=404,
+            detail=f"Transaction not found: {str(e)}"
         )
 
 # Ecosystem Integration - AI-Powered Address Fetching
