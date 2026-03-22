@@ -1,6 +1,3 @@
-from web3 import Web3
-from solana.rpc.api import Client as SolanaClient
-from solders.pubkey import Pubkey
 from typing import Dict, List, Optional
 import requests
 from datetime import datetime
@@ -11,15 +8,12 @@ import re
 logger = logging.getLogger(__name__)
 
 class UnifiedBlockchainScanner:
-    """Unified scanner for Ethereum, BSC, and Solana blockchains"""
+    """Unified API-based scanner for all blockchains (deployment compatible)"""
     
     def __init__(self):
-        # Ethereum & BSC
-        self.w3_eth = Web3(Web3.HTTPProvider('https://eth.llamarpc.com'))
-        self.w3_bsc = Web3(Web3.HTTPProvider('https://bsc-dataseed.binance.org'))
-        
-        # Solana
-        self.solana_client = SolanaClient('https://api.mainnet-beta.solana.com')
+        # Use public APIs instead of direct RPC
+        self.dexscreener_api = "https://api.dexscreener.com/latest/dex"
+        self.coingecko_api = "https://api.coingecko.com/api/v3"
         
     def detect_blockchain(self, address: str) -> str:
         """Auto-detect blockchain from address format"""
@@ -42,233 +36,190 @@ class UnifiedBlockchainScanner:
         if address.startswith(('1', '3', 'bc1')):
             return 'bitcoin'
         
+        # FTC address format
+        if address.startswith('FTC') or address.startswith('FW'):
+            return 'fcoin'
+        
         return 'unknown'
     
     def get_solana_token_info(self, mint_address: str) -> Dict:
-        """Get Solana token information"""
+        """Get Solana token information from DexScreener API"""
         try:
-            pubkey = Pubkey.from_string(mint_address)
-            
-            # Get account info
-            response = self.solana_client.get_account_info(pubkey)
-            
-            if not response.value:
-                raise Exception("Token account not found")
-            
-            # Try to get token metadata from APIs
-            token_info = self._get_solana_metadata(mint_address)
-            
-            return {
-                "name": token_info.get('name', 'Unknown Solana Token'),
-                "symbol": token_info.get('symbol', 'SPL'),
-                "decimals": token_info.get('decimals', 9),
-                "total_supply": token_info.get('supply', 0),
-                "contract_address": mint_address,
-                "blockchain": 'solana',
-                "owner": token_info.get('mint_authority', None),
-                "is_renounced": token_info.get('mint_authority') is None,
-                "has_code": True,
-                "verified": True,
-                "market_cap": token_info.get('market_cap', 0),
-                "price_usd": token_info.get('price', 0)
-            }
-            
-        except Exception as e:
-            logger.error(f"Solana token info error: {str(e)}")
-            raise Exception(f"Failed to fetch Solana token: {str(e)}")
-    
-    def _get_solana_metadata(self, mint_address: str) -> Dict:
-        """Fetch Solana token metadata from DexScreener API"""
-        try:
-            # Try DexScreener API
-            url = f"https://api.dexscreener.com/latest/dex/tokens/{mint_address}"
-            response = requests.get(url, timeout=10)
+            # Use DexScreener API instead of direct Solana RPC
+            response = requests.get(
+                f"{self.dexscreener_api}/tokens/{mint_address}",
+                timeout=15
+            )
             
             if response.status_code == 200:
                 data = response.json()
-                if data.get('pairs') and len(data['pairs']) > 0:
-                    pair = data['pairs'][0]
+                pairs = data.get('pairs', [])
+                
+                if pairs:
+                    # Find Solana pairs
+                    solana_pairs = [p for p in pairs if p.get('chainId') == 'solana']
+                    if not solana_pairs:
+                        solana_pairs = pairs
+                    
+                    pair = solana_pairs[0]
+                    base_token = pair.get('baseToken', {})
+                    
                     return {
-                        'name': pair.get('baseToken', {}).get('name', 'Unknown'),
-                        'symbol': pair.get('baseToken', {}).get('symbol', 'SPL'),
-                        'decimals': 9,
-                        'supply': 0,
-                        'mint_authority': None,
-                        'price': float(pair.get('priceUsd', 0)),
-                        'market_cap': float(pair.get('marketCap', 0)),
-                        'liquidity': float(pair.get('liquidity', {}).get('usd', 0)),
-                        'volume_24h': float(pair.get('volume', {}).get('h24', 0)),
-                        'price_change_24h': float(pair.get('priceChange', {}).get('h24', 0))
+                        "name": base_token.get('name', 'Unknown'),
+                        "symbol": base_token.get('symbol', '???'),
+                        "decimals": 6,
+                        "total_supply": 0,
+                        "contract_address": mint_address,
+                        "blockchain": "solana",
+                        "price_usd": float(pair.get('priceUsd', 0) or 0),
+                        "market_cap": pair.get('marketCap', 0) or 0,
+                        "liquidity_usd": pair.get('liquidity', {}).get('usd', 0) or 0,
+                        "volume_24h": pair.get('volume', {}).get('h24', 0) or 0,
+                        "price_change_24h": pair.get('priceChange', {}).get('h24', 0) or 0,
+                        "data_source": "dexscreener"
                     }
+            
+            # Fallback - return basic info
+            return {
+                "name": "Unknown Token",
+                "symbol": "???",
+                "decimals": 6,
+                "total_supply": 0,
+                "contract_address": mint_address,
+                "blockchain": "solana",
+                "price_usd": 0,
+                "market_cap": 0,
+                "liquidity_usd": 0,
+                "data_source": "fallback"
+            }
+            
         except Exception as e:
-            logger.warning(f"DexScreener API error: {str(e)}")
-        
-        # Fallback to basic info
-        return {
-            'name': 'Solana Token',
-            'symbol': 'SPL',
-            'decimals': 9,
-            'supply': 0,
-            'mint_authority': None
-        }
+            logger.error(f"Error getting Solana token info: {str(e)}")
+            return {
+                "error": str(e),
+                "contract_address": mint_address,
+                "blockchain": "solana"
+            }
     
     def get_ethereum_token_info(self, contract_address: str, blockchain: str = 'ethereum') -> Dict:
-        """Get Ethereum/BSC token information"""
+        """Get Ethereum/BSC token information from DexScreener API"""
         try:
-            w3 = self.w3_eth if blockchain == 'ethereum' else self.w3_bsc
+            chain_id = 'ethereum' if blockchain == 'ethereum' else 'bsc'
             
-            if not w3.is_connected():
-                raise Exception(f"Cannot connect to {blockchain} network")
-            
-            contract_address = Web3.to_checksum_address(contract_address)
-            
-            # ERC20 ABI
-            erc20_abi = [
-                {"constant": True, "inputs": [], "name": "name", "outputs": [{"name": "", "type": "string"}], "type": "function"},
-                {"constant": True, "inputs": [], "name": "symbol", "outputs": [{"name": "", "type": "string"}], "type": "function"},
-                {"constant": True, "inputs": [], "name": "decimals", "outputs": [{"name": "", "type": "uint8"}], "type": "function"},
-                {"constant": True, "inputs": [], "name": "totalSupply", "outputs": [{"name": "", "type": "uint256"}], "type": "function"},
-                {"constant": True, "inputs": [], "name": "owner", "outputs": [{"name": "", "type": "address"}], "type": "function"},
-            ]
-            
-            contract = w3.eth.contract(address=contract_address, abi=erc20_abi)
-            
-            try:
-                name = contract.functions.name().call()
-            except:
-                name = "Unknown Token"
-            
-            try:
-                symbol = contract.functions.symbol().call()
-            except:
-                symbol = "???"
-            
-            try:
-                decimals = contract.functions.decimals().call()
-            except:
-                decimals = 18
-            
-            try:
-                total_supply = contract.functions.totalSupply().call()
-                total_supply_formatted = total_supply / (10 ** decimals)
-            except:
-                total_supply_formatted = 0
-            
-            try:
-                owner = contract.functions.owner().call()
-                is_renounced = owner == '0x0000000000000000000000000000000000000000'
-            except:
-                owner = None
-                is_renounced = False
-            
-            code = w3.eth.get_code(contract_address)
-            has_code = len(code) > 0
-            
-            return {
-                "name": name,
-                "symbol": symbol,
-                "decimals": decimals,
-                "total_supply": total_supply_formatted,
-                "contract_address": contract_address,
-                "blockchain": blockchain,
-                "owner": owner,
-                "is_renounced": is_renounced,
-                "has_code": has_code,
-                "verified": True
-            }
-            
-        except Exception as e:
-            logger.error(f"Ethereum token info error: {str(e)}")
-            raise
-    
-    def get_token_info(self, address: str, blockchain: str = None) -> Dict:
-        """Universal token info getter - auto-detects blockchain"""
-        # Auto-detect if not specified
-        if not blockchain or blockchain == 'auto':
-            blockchain = self.detect_blockchain(address)
-        
-        if blockchain == 'solana':
-            return self.get_solana_token_info(address)
-        elif blockchain in ['ethereum', 'bsc']:
-            return self.get_ethereum_token_info(address, blockchain)
-        else:
-            raise Exception(f"Unsupported blockchain: {blockchain}")
-    
-    def search_token_realtime(self, query: str) -> List[Dict]:
-        """Real-time AI-powered token search across all blockchains"""
-        results = []
-        
-        # Check if query is an address
-        blockchain = self.detect_blockchain(query)
-        
-        if blockchain != 'unknown':
-            try:
-                token_info = self.get_token_info(query, blockchain)
-                results.append({
-                    'type': 'direct_match',
-                    'confidence': 100,
-                    **token_info
-                })
-                return results
-            except:
-                pass
-        
-        # Search by name/symbol using DexScreener
-        try:
-            url = f"https://api.dexscreener.com/latest/dex/search?q={query}"
-            response = requests.get(url, timeout=10)
+            response = requests.get(
+                f"{self.dexscreener_api}/tokens/{contract_address}",
+                timeout=15
+            )
             
             if response.status_code == 200:
                 data = response.json()
-                for pair in data.get('pairs', [])[:5]:
-                    results.append({
-                        'type': 'search_result',
-                        'name': pair.get('baseToken', {}).get('name'),
-                        'symbol': pair.get('baseToken', {}).get('symbol'),
-                        'contract_address': pair.get('baseToken', {}).get('address'),
-                        'blockchain': pair.get('chainId', 'unknown'),
-                        'price_usd': float(pair.get('priceUsd', 0)),
-                        'liquidity': float(pair.get('liquidity', {}).get('usd', 0)),
-                        'confidence': 80
-                    })
-        except Exception as e:
-            logger.error(f"Search error: {str(e)}")
-        
-        return results
-    
-    def get_transaction_info(self, tx_hash: str, blockchain: str = None) -> Dict:
-        """Get transaction information"""
-        if not blockchain:
-            # Auto-detect from hash format
-            if tx_hash.startswith('0x') and len(tx_hash) == 66:
-                blockchain = 'ethereum'
-            elif len(tx_hash) > 80:
-                blockchain = 'solana'
-        
-        try:
-            if blockchain == 'solana':
-                response = self.solana_client.get_transaction(tx_hash)
-                return {
-                    'hash': tx_hash,
-                    'blockchain': 'solana',
-                    'status': 'confirmed' if response.value else 'not_found',
-                    'block': response.value.slot if response.value else None
-                }
-            else:
-                w3 = self.w3_eth if blockchain == 'ethereum' else self.w3_bsc
-                tx = w3.eth.get_transaction(tx_hash)
-                receipt = w3.eth.get_transaction_receipt(tx_hash)
+                pairs = data.get('pairs', [])
                 
-                return {
-                    'hash': tx_hash,
-                    'blockchain': blockchain,
-                    'status': 'success' if receipt['status'] == 1 else 'failed',
-                    'from': tx['from'],
-                    'to': tx['to'],
-                    'value': float(w3.from_wei(tx['value'], 'ether')),
-                    'block': tx['blockNumber'],
-                    'gas_used': receipt['gasUsed']
-                }
+                if pairs:
+                    # Find pairs for the specified chain
+                    chain_pairs = [p for p in pairs if p.get('chainId') == chain_id]
+                    if not chain_pairs:
+                        chain_pairs = pairs
+                    
+                    pair = chain_pairs[0]
+                    base_token = pair.get('baseToken', {})
+                    
+                    return {
+                        "name": base_token.get('name', 'Unknown'),
+                        "symbol": base_token.get('symbol', '???'),
+                        "decimals": 18,
+                        "total_supply": 0,
+                        "contract_address": contract_address,
+                        "blockchain": blockchain,
+                        "price_usd": float(pair.get('priceUsd', 0) or 0),
+                        "market_cap": pair.get('marketCap', 0) or 0,
+                        "liquidity_usd": pair.get('liquidity', {}).get('usd', 0) or 0,
+                        "volume_24h": pair.get('volume', {}).get('h24', 0) or 0,
+                        "price_change_24h": pair.get('priceChange', {}).get('h24', 0) or 0,
+                        "data_source": "dexscreener"
+                    }
+            
+            return {
+                "name": "Unknown Token",
+                "symbol": "???",
+                "decimals": 18,
+                "total_supply": 0,
+                "contract_address": contract_address,
+                "blockchain": blockchain,
+                "data_source": "fallback"
+            }
+            
         except Exception as e:
-            logger.error(f"Transaction fetch error: {str(e)}")
-            raise Exception(f"Failed to fetch transaction: {str(e)}")
+            logger.error(f"Error getting {blockchain} token info: {str(e)}")
+            return {
+                "error": str(e),
+                "contract_address": contract_address,
+                "blockchain": blockchain
+            }
+    
+    def get_token_info(self, contract_address: str, blockchain: str = 'auto') -> Dict:
+        """Get token info for any blockchain"""
+        if blockchain == 'auto':
+            blockchain = self.detect_blockchain(contract_address)
+        
+        if blockchain == 'solana':
+            return self.get_solana_token_info(contract_address)
+        elif blockchain in ['ethereum', 'bsc', 'polygon']:
+            return self.get_ethereum_token_info(contract_address, blockchain)
+        else:
+            return {
+                "error": f"Unsupported blockchain: {blockchain}",
+                "contract_address": contract_address
+            }
+    
+    def analyze_token_security(self, contract_address: str, blockchain: str = 'auto') -> Dict:
+        """Analyze token security (API-based estimation)"""
+        try:
+            token_info = self.get_token_info(contract_address, blockchain)
+            
+            risks = []
+            risk_score = 0
+            
+            # Assess based on liquidity
+            liquidity = token_info.get('liquidity_usd', 0)
+            if liquidity < 1000:
+                risks.append({
+                    "type": "low_liquidity",
+                    "severity": "HIGH",
+                    "description": f"Very low liquidity: ${liquidity:,.2f}"
+                })
+                risk_score += 30
+            elif liquidity < 10000:
+                risks.append({
+                    "type": "low_liquidity",
+                    "severity": "MEDIUM",
+                    "description": f"Low liquidity: ${liquidity:,.2f}"
+                })
+                risk_score += 15
+            
+            # Assess based on volume
+            volume = token_info.get('volume_24h', 0)
+            if volume < 100:
+                risks.append({
+                    "type": "low_volume",
+                    "severity": "MEDIUM",
+                    "description": "Very low 24h trading volume"
+                })
+                risk_score += 10
+            
+            trust_score = max(0, 100 - risk_score)
+            
+            return {
+                "token_info": token_info,
+                "risks": risks,
+                "risk_score": risk_score,
+                "trust_score": trust_score,
+                "rating": "HIGH_RISK" if risk_score >= 40 else "MODERATE" if risk_score >= 20 else "LOW_RISK"
+            }
+            
+        except Exception as e:
+            logger.error(f"Error analyzing token security: {str(e)}")
+            return {
+                "error": str(e),
+                "contract_address": contract_address
+            }
