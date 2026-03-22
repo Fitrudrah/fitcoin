@@ -7,7 +7,7 @@ import api from '../services/api';
 import Navbar from '../components/Navbar';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
-import { FitWalletService } from '../services/fitwallet';
+import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
 const MINING_DURATION = 3 * 60 * 60 * 1000; // 3 hours in ms
@@ -16,6 +16,7 @@ const TICK_INTERVAL = 1000; // 1 second for balance fluctuation
 
 export default function Mining() {
   const navigate = useNavigate();
+  const { user, isAuthenticated, isLoading, getToken, refreshUser } = useAuth();
   const [isMining, setIsMining] = useState(false);
   const [miningEndTime, setMiningEndTime] = useState(null);
   const [timeRemaining, setTimeRemaining] = useState(0);
@@ -30,20 +31,25 @@ export default function Mining() {
   const claimIntervalRef = useRef(null);
   const tickIntervalRef = useRef(null);
 
-  // Check wallet connection
+  // Check wallet connection after auth loads
   useEffect(() => {
-    if (!FitWalletService.isConnected()) {
+    if (isLoading) return;
+    
+    if (!isAuthenticated) {
       toast.error('Please connect your FitWallet first');
       navigate('/');
       return;
     }
     fetchWalletBalance();
-  }, [navigate]);
+  }, [isAuthenticated, isLoading, navigate]);
 
   const fetchWalletBalance = async () => {
     try {
-      const balance = await FitWalletService.getBalance();
-      setWalletBalance(balance.ftc_balance || 0);
+      const token = getToken();
+      const response = await api.get('/fitwallet/balance', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setWalletBalance(response.data.ftc_balance || 0);
     } catch (error) {
       console.error('Balance fetch error:', error);
     }
@@ -78,7 +84,7 @@ export default function Mining() {
     const amountToClaim = pendingFTC;
     
     try {
-      const token = FitWalletService.getToken();
+      const token = getToken();
       
       // Send mining result to backend
       await api.post('/mining/claim', {
@@ -101,7 +107,7 @@ export default function Mining() {
       setClaimedFTC(prev => prev + amountToClaim);
       setPendingFTC(0);
     }
-  }, [isMining, pendingFTC]);
+  }, [isMining, pendingFTC, getToken]);
 
   // Timer countdown
   useEffect(() => {
@@ -152,7 +158,7 @@ export default function Mining() {
   }, [isMining, autoClaim]);
 
   const startMining = async () => {
-    if (!FitWalletService.isConnected()) {
+    if (!isAuthenticated) {
       toast.error('Please connect your FitWallet first');
       return;
     }
@@ -197,6 +203,18 @@ export default function Mining() {
   };
 
   const miningProgress = miningEndTime ? ((MINING_DURATION - timeRemaining) / MINING_DURATION) * 100 : 0;
+
+  // Show loading while auth initializes
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[#030303] text-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-[#00E5FF] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-[#8B949E]">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#030303] text-white">

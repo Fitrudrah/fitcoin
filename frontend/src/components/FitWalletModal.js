@@ -3,10 +3,12 @@ import { X, Wallet, Mail, Lock, User, Key } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
+import { useAuth } from '../context/AuthContext';
 import { FitWalletService } from '../services/fitwallet';
 import { toast } from 'sonner';
 
 export default function FitWalletModal({ isOpen, onClose, onSuccess }) {
+  const { login: authLogin, signup: authSignup } = useAuth();
   const [mode, setMode] = useState('login');
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState('');
@@ -22,7 +24,7 @@ export default function FitWalletModal({ isOpen, onClose, onSuccess }) {
     e.preventDefault();
     setLoading(true);
     try {
-      const result = await FitWalletService.signup(name, email, password);
+      const result = await authSignup(name, email, password);
       toast.success(`FitWallet Created! Address: ${result.user.ftc_address}`);
       onSuccess(result);
       onClose();
@@ -37,7 +39,7 @@ export default function FitWalletModal({ isOpen, onClose, onSuccess }) {
     e.preventDefault();
     setLoading(true);
     try {
-      const result = await FitWalletService.login(email, password);
+      const result = await authLogin(email, password);
       toast.success('Login Successful!');
       onSuccess(result);
       onClose();

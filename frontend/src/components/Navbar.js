@@ -2,15 +2,14 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Home, BarChart3, Zap, Shield, LogOut, Globe, User } from 'lucide-react';
 import { Button } from './ui/button';
-import { FitWalletService } from '../services/fitwallet';
+import { useAuth } from '../context/AuthContext';
 
 export default function Navbar() {
   const navigate = useNavigate();
-  const isConnected = FitWalletService.isConnected();
-  const user = FitWalletService.getUser();
+  const { user, isAuthenticated, logout } = useAuth();
 
   const handleLogout = () => {
-    FitWalletService.disconnect();
+    logout();
     navigate('/');
   };
 
@@ -50,7 +49,7 @@ export default function Navbar() {
             <span className="hidden md:inline">Ecosystem</span>
           </Link>
 
-          {isConnected && (
+          {isAuthenticated && (
             <>
               <Link to="/profile" className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors">
                 <User className="w-4 h-4" />

@@ -4,12 +4,14 @@ import { Wallet, Send, Copy, Eye, EyeOff, Edit } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
+import { useAuth } from '../context/AuthContext';
 import { FitWalletService } from '../services/fitwallet';
 import Navbar from '../components/Navbar';
 import { toast } from 'sonner';
 
 export default function Profile() {
   const navigate = useNavigate();
+  const { user: authUser, isAuthenticated, isLoading: authLoading, refreshUser } = useAuth();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showSecretKey, setShowSecretKey] = useState(false);
@@ -19,12 +21,14 @@ export default function Profile() {
   const [showSendModal, setShowSendModal] = useState(false);
 
   useEffect(() => {
-    if (!FitWalletService.isConnected()) {
+    if (authLoading) return;
+    
+    if (!isAuthenticated) {
       navigate('/');
       return;
     }
     fetchProfile();
-  }, [navigate]);
+  }, [isAuthenticated, authLoading, navigate]);
 
   const fetchProfile = async () => {
     try {
@@ -33,7 +37,14 @@ export default function Profile() {
       setName(profile.name);
       setFtcAddress(profile.ftc_address);
     } catch (error) {
-      toast.error('Failed to load profile');
+      // Use cached user data if API fails
+      if (authUser) {
+        setUser(authUser);
+        setName(authUser.name);
+        setFtcAddress(authUser.ftc_address);
+      } else {
+        toast.error('Failed to load profile');
+      }
     } finally {
       setLoading(false);
     }
@@ -45,6 +56,7 @@ export default function Profile() {
       toast.success('Profile updated!');
       setEditing(false);
       fetchProfile();
+      refreshUser();
     } catch (error) {
       toast.error(error.message);
     }
@@ -55,7 +67,16 @@ export default function Profile() {
     toast.success(`${label} copied!`);
   };
 
-  if (loading) return <div className="min-h-screen bg-[#030303] flex items-center justify-center"><div className="text-white">Loading...</div></div>;
+  if (authLoading || loading) {
+    return (
+      <div className="min-h-screen bg-[#030303] flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-[#00E5FF] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-[#8B949E]">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#030303] text-white">

@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Zap, TrendingUp, ArrowUpRight, ArrowDownRight, LogOut, Send } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
-import { FitWalletService } from '../services/fitwallet';
+import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import { toast } from 'sonner';
 import Navbar from '../components/Navbar';
@@ -12,36 +12,35 @@ import LivePricesTicker from '../components/LivePricesTicker';
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { user, isAuthenticated, isLoading, logout, getToken, getAddress } = useAuth();
   const [balance, setBalance] = useState({ ftc_balance: 0 });
   const [miningStats, setMiningStats] = useState({ total_ftc_mined: 0, total_sessions: 0 });
   const [transactions, setTransactions] = useState([]);
-  const [trending, setTrending] = useState([]);
   const [isMining, setIsMining] = useState(false);
-  const [user, setUser] = useState(null);
 
   useEffect(() => {
-    if (!FitWalletService.isConnected()) {
+    // Wait for auth to initialize
+    if (isLoading) return;
+    
+    if (!isAuthenticated) {
       navigate('/');
       return;
     }
-    setUser(FitWalletService.getUser());
     fetchDashboardData();
-  }, [navigate]);
+  }, [isAuthenticated, isLoading, navigate]);
 
   const fetchDashboardData = async () => {
     try {
-      const token = FitWalletService.getToken();
-      const [balanceRes, statsRes, txRes, trendingRes] = await Promise.all([
+      const token = getToken();
+      const [balanceRes, statsRes, txRes] = await Promise.all([
         api.get('/fitwallet/balance', { headers: { Authorization: `Bearer ${token}` } }),
         api.get('/mining/stats', { headers: { Authorization: `Bearer ${token}` } }),
-        api.get('/transactions', { headers: { Authorization: `Bearer ${token}` } }),
-        api.get('/crypto/trending')
+        api.get('/transactions', { headers: { Authorization: `Bearer ${token}` } })
       ]);
 
       setBalance(balanceRes.data);
       setMiningStats(statsRes.data);
       setTransactions(txRes.data.transactions || []);
-      setTrending(trendingRes.data.trending.slice(0, 5) || []);
     } catch (error) {
       console.error('Dashboard fetch error:', error);
     }
@@ -50,7 +49,7 @@ export default function Dashboard() {
   const handleMine = async () => {
     setIsMining(true);
     try {
-      const token = FitWalletService.getToken();
+      const token = getToken();
       const res = await api.post('/mining/start', {}, { headers: { Authorization: `Bearer ${token}` } });
       toast.success(`Mined ${res.data.ftc_mined} FTC!`);
       await fetchDashboardData();
@@ -62,9 +61,23 @@ export default function Dashboard() {
   };
 
   const handleLogout = () => {
-    FitWalletService.disconnect();
+    logout();
     navigate('/');
   };
+
+  // Show loading while auth initializes
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[#030303] text-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-[#00E5FF] border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-[#8B949E]">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const walletAddress = getAddress();
 
   return (
     <div className="min-h-screen bg-[#030303] text-white">
@@ -78,7 +91,7 @@ export default function Dashboard() {
               <span className="text-[#00E5FF]">Dashboard</span>
             </h1>
             <p className="text-[#8B949E] font-['Outfit'] mt-2" data-testid="wallet-address">
-              {FitWalletService.getAddress()?.slice(0, 6)}...{FitWalletService.getAddress()?.slice(-4)}
+              {walletAddress?.slice(0, 6)}...{walletAddress?.slice(-4)}
             </p>
           </div>
           <Button
@@ -183,7 +196,7 @@ export default function Dashboard() {
                 {transactions.slice(0, 5).map((tx, idx) => (
                   <div key={idx} className="flex items-center justify-between p-4 bg-[#030303] rounded-lg border border-[#1A1D24]">
                     <div className="flex items-center gap-3">
-                      {tx.from_address === FitWalletService.getAddress() ? (
+                      {tx.from_address === walletAddress ? (
                         <ArrowUpRight className="w-5 h-5 text-[#FF3366]" />
                       ) : (
                         <ArrowDownRight className="w-5 h-5 text-[#00FF41]" />
