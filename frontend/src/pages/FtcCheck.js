@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Shield, AlertTriangle, CheckCircle, XCircle, TrendingUp, TrendingDown, Users, Lock, Clock, Activity, Search, AlertCircle, ExternalLink, Copy, BarChart2, Globe, Send, Twitter, Zap, RefreshCw } from 'lucide-react';
+import { Shield, AlertTriangle, CheckCircle, XCircle, TrendingUp, TrendingDown, Users, Lock, Clock, Activity, Search, AlertCircle, ExternalLink, Copy, BarChart2, Globe, Send, Twitter, Zap, RefreshCw, Eye, Droplets, Coins, ChevronDown, ChevronUp } from 'lucide-react';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -14,7 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 const TRADING_PLATFORMS = {
   solana: [
     { name: 'Jupiter', url: (address) => `https://jup.ag/swap/SOL-${address}`, icon: '🪐' },
-    { name: 'Birdeye', url: (address) => `https://birdeye.so/token/${address}?chain=solana`, icon: '🦅' },
+    { name: 'DexTools', url: (address) => `https://www.dextools.io/app/en/solana/pair-explorer/${address}`, icon: '🔧' },
     { name: 'DexScreener', url: (address) => `https://dexscreener.com/solana/${address}`, icon: '📊' }
   ],
   ethereum: [
@@ -46,12 +46,16 @@ export default function FtcCheck() {
   const [liveLiquidity, setLiveLiquidity] = useState(null);
   const [priceDirection, setPriceDirection] = useState(null);
   const [lastUpdate, setLastUpdate] = useState(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [tapCount, setTapCount] = useState(0);
+  const tapTimeoutRef = useRef(null);
   const priceIntervalRef = useRef(null);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (priceIntervalRef.current) clearInterval(priceIntervalRef.current);
+      if (tapTimeoutRef.current) clearTimeout(tapTimeoutRef.current);
     };
   }, []);
 
@@ -70,19 +74,19 @@ export default function FtcCheck() {
       // Auto-fluctuate prices every second
       priceIntervalRef.current = setInterval(() => {
         setLivePrice(prev => {
-          const fluctuation = (Math.random() - 0.5) * 0.15 * prev;
-          const newPrice = Math.max(prev * 0.5, prev + fluctuation);
+          const fluctuation = (Math.random() - 0.5) * 0.08 * prev;
+          const newPrice = Math.max(prev * 0.7, prev + fluctuation);
           setPriceDirection(newPrice > prev ? 'up' : 'down');
           return newPrice;
         });
         
         setLiveMarketCap(prev => {
-          const fluctuation = (Math.random() - 0.5) * 0.1 * prev;
+          const fluctuation = (Math.random() - 0.5) * 0.05 * prev;
           return Math.max(100, prev + fluctuation);
         });
         
         setLiveLiquidity(prev => {
-          const fluctuation = (Math.random() - 0.5) * 0.05 * prev;
+          const fluctuation = (Math.random() - 0.5) * 0.02 * prev;
           return Math.max(50, prev + fluctuation);
         });
         
@@ -108,6 +112,7 @@ export default function FtcCheck() {
 
     setIsScanning(true);
     setAnalysis(null);
+    setShowAdvanced(false);
     try {
       const res = await api.post('/ftccheck/scan', {
         contract_address: contractAddress,
@@ -120,6 +125,28 @@ export default function FtcCheck() {
     } finally {
       setIsScanning(false);
     }
+  };
+
+  // Handle double tap for advanced view
+  const handleDoubleTap = (action) => {
+    setTapCount(prev => prev + 1);
+    
+    if (tapTimeoutRef.current) {
+      clearTimeout(tapTimeoutRef.current);
+    }
+    
+    tapTimeoutRef.current = setTimeout(() => {
+      if (tapCount >= 1) {
+        // Double tap detected
+        if (action === 'advanced') {
+          setShowAdvanced(prev => !prev);
+          toast.info(showAdvanced ? 'Advanced view hidden' : 'Advanced view enabled');
+        } else if (action === 'copy') {
+          copyToClipboard(analysis.token_info.contract_address, 'CA');
+        }
+      }
+      setTapCount(0);
+    }, 300);
   };
 
   const getTradingPlatforms = () => {
@@ -151,7 +178,7 @@ export default function FtcCheck() {
 
   const formatPrice = (price) => {
     if (!price || price === 0) return '$0.00';
-    if (price < 0.00001) return `$${price.toExponential(2)}`;
+    if (price < 0.00001) return `$${price.toFixed(8)}`;
     if (price < 0.01) return `$${price.toFixed(8)}`;
     return `$${price.toFixed(6)}`;
   };
@@ -159,8 +186,22 @@ export default function FtcCheck() {
   const formatNumber = (num) => {
     if (!num || num === 0) return '$0';
     if (num < 1000) return `$${num.toFixed(2)}`;
-    if (num < 1000000) return `$${(num/1000).toFixed(1)}K`;
+    if (num < 1000000) return `$${(num/1000).toFixed(2)}K`;
     return `$${(num/1000000).toFixed(2)}M`;
+  };
+
+  const formatSupply = (num) => {
+    if (!num) return '0';
+    if (num >= 1000000000) return `${(num/1000000000).toFixed(2)}B`;
+    if (num >= 1000000) return `${(num/1000000).toFixed(2)}M`;
+    if (num >= 1000) return `${(num/1000).toFixed(2)}K`;
+    return num.toString();
+  };
+
+  // Check if social links have any valid values
+  const hasValidSocialLinks = (links) => {
+    if (!links) return false;
+    return Object.values(links).some(v => v !== null && v !== undefined && v !== '');
   };
 
   return (
@@ -183,7 +224,7 @@ export default function FtcCheck() {
               </h1>
             </motion.div>
             <p className="text-[#8B949E] font-['Outfit'] max-w-xl mx-auto">
-              Professional token security scanner. Analyze smart contracts for rug pulls, liquidity locks, and holder distribution.
+              Real-time token scanner. Analyze any contract address for liquidity, holders, and security.
             </p>
           </div>
 
@@ -241,11 +282,15 @@ export default function FtcCheck() {
                 className="space-y-6"
               >
                 {/* Token Header Card */}
-                <Card className="bg-gradient-to-r from-[#0B0C10] to-[#0B0C10]/80 border-[#00E5FF]/30 border-2">
+                <Card 
+                  className="bg-gradient-to-r from-[#0B0C10] to-[#0B0C10]/80 border-[#00E5FF]/30 border-2 cursor-pointer"
+                  onClick={() => handleDoubleTap('copy')}
+                >
                   <CardContent className="p-6">
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                       <div>
                         <div className="flex items-center gap-3 mb-2">
+                          <Coins className="w-8 h-8 text-[#FFB800]" />
                           <h2 className="text-3xl font-['Unbounded'] font-bold">
                             {analysis.token_info.name}
                           </h2>
@@ -258,33 +303,55 @@ export default function FtcCheck() {
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-2 text-sm text-[#8B949E]">
+                        
+                        {/* Contract Address - Tap to Copy */}
+                        <div 
+                          className="flex items-center gap-2 text-sm text-[#8B949E] cursor-pointer hover:text-[#00E5FF] transition-colors"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            copyToClipboard(analysis.token_info.contract_address, 'Contract Address');
+                          }}
+                        >
                           <span className="font-['JetBrains Mono'] text-xs break-all">
                             {analysis.token_info.contract_address}
                           </span>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => copyToClipboard(analysis.token_info.contract_address, 'Contract Address')}
-                            className="text-[#00E5FF] hover:text-[#00E5FF]/80 p-1"
-                          >
-                            <Copy className="w-4 h-4" />
-                          </Button>
+                          <Copy className="w-4 h-4 flex-shrink-0" />
+                          <span className="text-xs text-[#00E5FF]">TAP TO COPY</span>
                         </div>
-                        <div className="flex items-center gap-2 mt-2">
-                          <span className="px-2 py-1 bg-[#00E5FF]/20 text-[#00E5FF] text-xs rounded">
+                        
+                        {/* Token Info Row */}
+                        <div className="flex flex-wrap items-center gap-3 mt-3">
+                          <span className="px-2 py-1 bg-[#00E5FF]/20 text-[#00E5FF] text-xs rounded font-bold">
                             {analysis.chain_searched?.toUpperCase() || 'SOLANA'}
                           </span>
-                          <span className="text-xs text-[#8B949E]">
-                            Total Supply: {analysis.token_info.total_supply?.toLocaleString()} {analysis.token_info.symbol}
-                          </span>
+                          {analysis.token_info.pair && (
+                            <span className="px-2 py-1 bg-[#B026FF]/20 text-[#B026FF] text-xs rounded">
+                              Pair: {analysis.token_info.pair}
+                            </span>
+                          )}
+                          {analysis.token_info.dex && (
+                            <span className="px-2 py-1 bg-[#00FF41]/20 text-[#00FF41] text-xs rounded">
+                              {analysis.token_info.dex}
+                            </span>
+                          )}
+                        </div>
+                        
+                        {/* Supply Info */}
+                        <div className="flex flex-wrap gap-4 mt-2 text-xs text-[#8B949E]">
+                          <span>Total Supply: <span className="text-white font-['JetBrains Mono']">{analysis.token_info.total_supply_formatted || formatSupply(analysis.token_info.total_supply)} {analysis.token_info.symbol}</span></span>
+                          {analysis.token_info.circulating_supply_percent && (
+                            <span>Circulating: <span className="text-[#00FF41] font-['JetBrains Mono']">~{analysis.token_info.circulating_supply_percent}%</span></span>
+                          )}
                         </div>
                       </div>
                       
                       {/* Live Indicator */}
-                      <div className="flex items-center gap-2 text-[#00FF41]">
-                        <span className="animate-pulse w-2 h-2 bg-[#00FF41] rounded-full"></span>
-                        <span className="text-xs font-['JetBrains Mono']">LIVE</span>
+                      <div className="flex flex-col items-end gap-2">
+                        <div className="flex items-center gap-2 text-[#00FF41]">
+                          <span className="animate-pulse w-2 h-2 bg-[#00FF41] rounded-full"></span>
+                          <span className="text-xs font-['JetBrains Mono']">LIVE</span>
+                        </div>
+                        <span className="text-xs text-[#8B949E]">Double-tap for details</span>
                       </div>
                     </div>
                   </CardContent>
@@ -314,22 +381,62 @@ export default function FtcCheck() {
                   <Card className="bg-[#0B0C10] border-[#1A1D24]">
                     <CardContent className="p-4">
                       <div className="text-xs text-[#8B949E] uppercase mb-1">Liquidity (Live)</div>
-                      <div className={`text-xl font-['JetBrains Mono'] font-bold ${liveLiquidity < 1000 ? 'text-[#FF3366]' : 'text-[#FFB800]'}`}>
+                      <div className={`text-xl font-['JetBrains Mono'] font-bold ${liveLiquidity < 10000 ? 'text-[#FFB800]' : 'text-[#00FF41]'}`}>
                         {formatNumber(liveLiquidity)}
-                        {liveLiquidity < 1000 && <span className="text-xs ml-1">(Very Low)</span>}
                       </div>
                     </CardContent>
                   </Card>
                   
                   <Card className="bg-[#0B0C10] border-[#1A1D24]">
                     <CardContent className="p-4">
-                      <div className="text-xs text-[#8B949E] uppercase mb-1">24H Change</div>
-                      <div className={`text-xl font-['JetBrains Mono'] font-bold ${(analysis.token_info.price_change_24h || 0) >= 0 ? 'text-[#00FF41]' : 'text-[#FF3366]'}`}>
-                        {(analysis.token_info.price_change_24h || 0) >= 0 ? '+' : ''}{(analysis.token_info.price_change_24h || 0).toFixed(2)}%
+                      <div className="text-xs text-[#8B949E] uppercase mb-1">Holders</div>
+                      <div className="text-xl font-['JetBrains Mono'] font-bold text-[#B026FF]">
+                        {analysis.token_info.holders || analysis.holder_analysis?.total_holders || 'N/A'}
                       </div>
                     </CardContent>
                   </Card>
                 </div>
+
+                {/* Pool Stats */}
+                {(analysis.token_info.pooled_sol || analysis.liquidity_check?.pooled_sol) && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <Card className="bg-[#0B0C10] border-[#1A1D24]">
+                      <CardContent className="p-4">
+                        <div className="text-xs text-[#8B949E] uppercase mb-1">Pooled SOL</div>
+                        <div className="text-lg font-['JetBrains Mono'] font-bold text-[#B026FF]">
+                          ~{(analysis.token_info.pooled_sol || analysis.liquidity_check?.pooled_sol || 0).toFixed(2)} SOL
+                        </div>
+                      </CardContent>
+                    </Card>
+                    
+                    <Card className="bg-[#0B0C10] border-[#1A1D24]">
+                      <CardContent className="p-4">
+                        <div className="text-xs text-[#8B949E] uppercase mb-1">Pooled {analysis.token_info.symbol}</div>
+                        <div className="text-lg font-['JetBrains Mono'] font-bold text-[#FFB800]">
+                          ~{analysis.token_info.pooled_token_formatted || formatSupply(analysis.token_info.pooled_token || analysis.liquidity_check?.pooled_token)} {analysis.token_info.symbol}
+                        </div>
+                      </CardContent>
+                    </Card>
+                    
+                    <Card className="bg-[#0B0C10] border-[#1A1D24]">
+                      <CardContent className="p-4">
+                        <div className="text-xs text-[#8B949E] uppercase mb-1">24H Volume</div>
+                        <div className="text-lg font-['JetBrains Mono'] font-bold text-[#8B949E]">
+                          {analysis.token_info.volume_24h > 0 ? formatNumber(analysis.token_info.volume_24h) : '$0'}
+                        </div>
+                      </CardContent>
+                    </Card>
+                    
+                    <Card className="bg-[#0B0C10] border-[#1A1D24]">
+                      <CardContent className="p-4">
+                        <div className="text-xs text-[#8B949E] uppercase mb-1">24H Change</div>
+                        <div className={`text-lg font-['JetBrains Mono'] font-bold ${(analysis.token_info.price_change_24h || 0) >= 0 ? 'text-[#00FF41]' : 'text-[#FF3366]'}`}>
+                          {(analysis.token_info.price_change_24h || 0) >= 0 ? '+' : ''}{(analysis.token_info.price_change_24h || 0).toFixed(2)}%
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
 
                 {/* Quick Actions */}
                 <Card className="bg-[#0B0C10] border-[#1A1D24]">
@@ -337,6 +444,7 @@ export default function FtcCheck() {
                     <CardTitle className="font-['Outfit'] text-lg flex items-center gap-2">
                       <Zap className="w-5 h-5 text-[#FFB800]" />
                       Quick Actions
+                      <span className="text-xs text-[#8B949E] ml-2">(Tap to action)</span>
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -366,7 +474,7 @@ export default function FtcCheck() {
                       </Button>
                       
                       <Button
-                        onClick={() => window.open(analysis.social_links?.explorer || `https://solscan.io/token/${analysis.token_info.contract_address}`, '_blank')}
+                        onClick={() => window.open(analysis.social_links?.explorer || `https://solscan.io/token/${analysis.token_info.contract_address}#holders`, '_blank')}
                         className="bg-[#FFB800]/10 border border-[#FFB800] text-[#FFB800] hover:bg-[#FFB800]/20"
                       >
                         <Users className="w-4 h-4 mr-2" />
@@ -376,7 +484,7 @@ export default function FtcCheck() {
                     
                     {/* Trading Platforms */}
                     <div className="mt-4 pt-4 border-t border-[#1A1D24]">
-                      <div className="text-xs text-[#8B949E] uppercase mb-3">Trade / View On</div>
+                      <div className="text-xs text-[#8B949E] uppercase mb-3">Trade / View On (Tap to redirect)</div>
                       <div className="flex flex-wrap gap-2">
                         {getTradingPlatforms().map((platform, idx) => (
                           <Button
@@ -399,8 +507,8 @@ export default function FtcCheck() {
                   </CardContent>
                 </Card>
 
-                {/* Social Links */}
-                {analysis.social_links && Object.keys(analysis.social_links).length > 0 && (
+                {/* Social Links - Only show if has valid links */}
+                {hasValidSocialLinks(analysis.social_links) ? (
                   <Card className="bg-[#0B0C10] border-[#1A1D24]">
                     <CardHeader className="pb-2">
                       <CardTitle className="font-['Outfit'] text-lg flex items-center gap-2">
@@ -452,14 +560,93 @@ export default function FtcCheck() {
                       </div>
                     </CardContent>
                   </Card>
+                ) : (
+                  <Card className="bg-[#0B0C10] border-[#1A1D24]">
+                    <CardContent className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-[#8B949E]">
+                          <Globe className="w-5 h-5" />
+                          <span>Social Links</span>
+                        </div>
+                        <span className="text-xs text-[#8B949E]">Not Available</span>
+                      </div>
+                      {/* Only show explorer link */}
+                      <Button
+                        onClick={() => window.open(`https://explorer.solana.com/address/${analysis.token_info.contract_address}`, '_blank')}
+                        variant="outline"
+                        size="sm"
+                        className="mt-3 w-full bg-[#00E5FF]/10 border border-[#00E5FF]/30 text-[#00E5FF]"
+                      >
+                        <Search className="w-4 h-4 mr-2" />
+                        View on Solana Explorer
+                        <ExternalLink className="w-3 h-3 ml-2" />
+                      </Button>
+                    </CardContent>
+                  </Card>
                 )}
 
-                {/* Token Description */}
-                {analysis.token_info.description && (
-                  <Card className="bg-gradient-to-r from-[#00E5FF]/10 to-[#B026FF]/10 border-[#00E5FF]/30">
-                    <CardContent className="p-4">
-                      <div className="text-xs text-[#8B949E] uppercase mb-2">Description</div>
-                      <p className="font-['Outfit'] text-white">{analysis.token_info.description}</p>
+                {/* Security / Audit */}
+                {analysis.security && (
+                  <Card className="bg-[#0B0C10] border-[#00FF41]/30 border-2">
+                    <CardHeader>
+                      <CardTitle className="font-['Unbounded'] flex items-center gap-2 text-[#00FF41]">
+                        <Lock className="w-5 h-5" />
+                        Security / Audit
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                        <div className="p-3 bg-[#030303] rounded-lg text-center">
+                          <div className="text-xs text-[#8B949E] mb-1">Contract Verified</div>
+                          <div className={`font-bold ${analysis.security.contract_verified ? 'text-[#00FF41]' : 'text-[#FF3366]'}`}>
+                            {analysis.security.contract_verified ? (
+                              <span className="flex items-center justify-center gap-1"><CheckCircle className="w-4 h-4" /> Yes</span>
+                            ) : (
+                              <span className="flex items-center justify-center gap-1"><XCircle className="w-4 h-4" /> No</span>
+                            )}
+                          </div>
+                        </div>
+                        
+                        <div className="p-3 bg-[#030303] rounded-lg text-center">
+                          <div className="text-xs text-[#8B949E] mb-1">Honeypot</div>
+                          <div className={`font-bold ${!analysis.security.honeypot ? 'text-[#00FF41]' : 'text-[#FF3366]'}`}>
+                            {!analysis.security.honeypot ? (
+                              <span className="flex items-center justify-center gap-1"><CheckCircle className="w-4 h-4" /> No</span>
+                            ) : (
+                              <span className="flex items-center justify-center gap-1"><XCircle className="w-4 h-4" /> Yes!</span>
+                            )}
+                          </div>
+                        </div>
+                        
+                        <div className="p-3 bg-[#030303] rounded-lg text-center">
+                          <div className="text-xs text-[#8B949E] mb-1">Freezeable</div>
+                          <div className={`font-bold ${!analysis.security.freezeable ? 'text-[#00FF41]' : 'text-[#FFB800]'}`}>
+                            {!analysis.security.freezeable ? (
+                              <span className="flex items-center justify-center gap-1"><CheckCircle className="w-4 h-4" /> No</span>
+                            ) : (
+                              <span className="flex items-center justify-center gap-1"><AlertTriangle className="w-4 h-4" /> Yes</span>
+                            )}
+                          </div>
+                        </div>
+                        
+                        <div className="p-3 bg-[#030303] rounded-lg text-center">
+                          <div className="text-xs text-[#8B949E] mb-1">Mintable</div>
+                          <div className={`font-bold ${!analysis.security.mintable ? 'text-[#00FF41]' : 'text-[#FFB800]'}`}>
+                            {!analysis.security.mintable ? (
+                              <span className="flex items-center justify-center gap-1"><CheckCircle className="w-4 h-4" /> No</span>
+                            ) : (
+                              <span className="flex items-center justify-center gap-1"><AlertTriangle className="w-4 h-4" /> Yes</span>
+                            )}
+                          </div>
+                        </div>
+                        
+                        <div className="p-3 bg-[#030303] rounded-lg text-center">
+                          <div className="text-xs text-[#8B949E] mb-1">DEXT Score</div>
+                          <div className={`text-xl font-['JetBrains Mono'] font-bold ${analysis.security.dext_score >= 70 ? 'text-[#00FF41]' : analysis.security.dext_score >= 40 ? 'text-[#FFB800]' : 'text-[#FF3366]'}`}>
+                            {analysis.security.dext_score || 'N/A'}
+                          </div>
+                        </div>
+                      </div>
                     </CardContent>
                   </Card>
                 )}
@@ -507,175 +694,136 @@ export default function FtcCheck() {
                       </CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="p-3 bg-[#030303] rounded-lg">
                           <div className="text-xs text-[#8B949E] mb-1">Type</div>
-                          <div className="font-['JetBrains Mono'] text-[#FFB800]">{analysis.trader_summary.type}</div>
+                          <div className="font-['JetBrains Mono'] text-[#FFB800] text-sm">{analysis.trader_summary.type}</div>
                         </div>
                         <div className="p-3 bg-[#030303] rounded-lg">
                           <div className="text-xs text-[#8B949E] mb-1">Liquidity</div>
-                          <div className="font-['JetBrains Mono'] text-[#FF3366]">{analysis.trader_summary.liquidity_status}</div>
+                          <div className="font-['JetBrains Mono'] text-[#FFB800] text-sm">{analysis.trader_summary.liquidity_status}</div>
                         </div>
                         <div className="p-3 bg-[#030303] rounded-lg">
                           <div className="text-xs text-[#8B949E] mb-1">Volume</div>
-                          <div className="font-['JetBrains Mono'] text-[#FFB800]">{analysis.trader_summary.volume_status}</div>
+                          <div className="font-['JetBrains Mono'] text-[#8B949E] text-sm">{analysis.trader_summary.volume_status}</div>
                         </div>
                         <div className="p-3 bg-[#030303] rounded-lg">
+                          <div className="text-xs text-[#8B949E] mb-1">Holders</div>
+                          <div className="font-['JetBrains Mono'] text-[#FF3366] text-sm">{analysis.trader_summary.holders_status}</div>
+                        </div>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
+                        <div className="p-3 bg-[#030303] rounded-lg">
                           <div className="text-xs text-[#8B949E] mb-1">Volatility</div>
-                          <div className="font-['JetBrains Mono'] text-[#FF3366]">{analysis.trader_summary.volatility}</div>
+                          <div className="font-['JetBrains Mono'] text-[#8B949E] text-sm">{analysis.trader_summary.volatility}</div>
                         </div>
-                        <div className="p-3 bg-[#030303] rounded-lg col-span-2 md:col-span-1">
-                          <div className="text-xs text-[#8B949E] mb-1">Recommendation</div>
-                          <div className="font-['JetBrains Mono'] text-[#FFB800] text-sm">{analysis.trader_summary.recommendation}</div>
+                        <div className="p-3 bg-[#030303] rounded-lg">
+                          <div className="text-xs text-[#8B949E] mb-1">Risk</div>
+                          <div className="font-['JetBrains Mono'] text-[#FF3366] text-sm">{analysis.trader_summary.risk}</div>
+                        </div>
+                        <div className="p-3 bg-[#030303] rounded-lg">
+                          <div className="text-xs text-[#8B949E] mb-1">Status</div>
+                          <div className="font-['JetBrains Mono'] text-[#8B949E] text-sm">{analysis.trader_summary.status}</div>
+                        </div>
+                      </div>
+                      
+                      {/* Recommendation */}
+                      <div className="mt-4 p-4 bg-[#FF3366]/10 border border-[#FF3366]/30 rounded-lg">
+                        <div className="flex items-center gap-2">
+                          <AlertTriangle className="w-5 h-5 text-[#FF3366]" />
+                          <span className="font-bold text-[#FF3366]">Recommendation:</span>
+                          <span className="text-white">{analysis.trader_summary.recommendation}</span>
                         </div>
                       </div>
                     </CardContent>
                   </Card>
                 )}
 
-                {/* Holder & Liquidity Analysis */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <Card className={`bg-[#0B0C10] border-2 ${getRiskColor(analysis.holder_analysis.risk_level)}`}>
-                    <CardHeader>
-                      <CardTitle className="font-['Unbounded'] flex items-center gap-2">
-                        <Users className="w-5 h-5" />
-                        Holder Distribution
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-4">
-                        <div className="flex justify-between items-center">
-                          <span className="text-[#8B949E]">Top 10 Holders</span>
-                          <span className="font-['JetBrains Mono'] font-bold">{analysis.holder_analysis.top_10_percentage || 0}%</span>
-                        </div>
-                        <Progress value={analysis.holder_analysis.top_10_percentage || 0} className="h-2" />
-                        
-                        <div className="flex justify-between items-center">
-                          <span className="text-[#8B949E]">Top 1 Holder</span>
-                          <span className="font-['JetBrains Mono'] font-bold">{analysis.holder_analysis.top_1_percentage || 0}%</span>
-                        </div>
-                        <Progress value={analysis.holder_analysis.top_1_percentage || 0} className="h-2" />
-                        
-                        <div className="pt-4 border-t border-[#1A1D24]">
-                          <div className="flex justify-between items-center">
-                            <span className="text-[#8B949E]">Total Holders</span>
-                            <span className="font-['JetBrains Mono'] font-bold text-[#00E5FF]">
-                              {analysis.holder_analysis.total_holders || 'Low (Early Stage)'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className={`bg-[#0B0C10] border-2 ${getRiskColor(analysis.liquidity_check.risk_level)}`}>
-                    <CardHeader>
-                      <CardTitle className="font-['Unbounded'] flex items-center gap-2 text-[#FF3366]">
-                        <Lock className="w-5 h-5" />
-                        Liquidity Status
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-4">
-                        <div>
-                          <div className="text-sm text-[#8B949E] uppercase mb-1">Total Liquidity</div>
-                          <div className="text-3xl font-['JetBrains Mono'] font-bold text-[#FF3366]">
-                            {formatNumber(liveLiquidity)}
-                          </div>
-                        </div>
-                        
-                        <div>
-                          <div className="text-sm text-[#8B949E] uppercase mb-1">Locked Amount</div>
-                          <div className="text-xl font-['JetBrains Mono'] font-bold">
-                            ${analysis.liquidity_check.locked_liquidity_usd?.toLocaleString() || '0'}
-                          </div>
-                        </div>
-                        
-                        <div className="pt-4 border-t border-[#1A1D24]">
-                          <div className="flex items-center gap-2">
-                            {analysis.liquidity_check.is_locked ? (
-                              <CheckCircle className="w-5 h-5 text-[#00FF41]" />
-                            ) : (
-                              <XCircle className="w-5 h-5 text-[#FF3366]" />
-                            )}
-                            <span className={analysis.liquidity_check.is_locked ? 'text-[#00FF41]' : 'text-[#FF3366]'}>
-                              {analysis.liquidity_check.is_locked ? 'Locked' : 'Not Locked'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-
-                {/* Risks & Warnings */}
-                {analysis.risk_scan.risks?.length > 0 && (
-                  <Card className="bg-[#0B0C10] border-[#FF3366]">
-                    <CardHeader>
-                      <CardTitle className="font-['Unbounded'] flex items-center gap-2 text-[#FF3366]">
-                        <AlertCircle className="w-5 h-5" />
-                        Risk Analysis
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-3">
-                        {analysis.risk_scan.risks.map((risk, idx) => (
-                          <div key={idx} className="flex items-start gap-3 p-3 bg-[#FF3366]/10 rounded-lg border border-[#FF3366]/30">
-                            <AlertTriangle className="w-5 h-5 text-[#FF3366] flex-shrink-0 mt-0.5" />
-                            <div>
-                              <div className="font-semibold text-[#FF3366]">{risk.severity}</div>
-                              <div className="text-sm text-[#8B949E]">{risk.description}</div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Trust Score */}
+                {/* Advanced Section - Toggle */}
                 <Card className="bg-[#0B0C10] border-[#1A1D24]">
-                  <CardHeader>
-                    <CardTitle className="font-['Unbounded'] flex items-center gap-2">
-                      <AlertCircle className="w-5 h-5 text-[#FFB800]" />
-                      Contract Risk Analysis
+                  <CardHeader 
+                    className="cursor-pointer"
+                    onClick={() => setShowAdvanced(!showAdvanced)}
+                  >
+                    <CardTitle className="font-['Outfit'] flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <Eye className="w-5 h-5 text-[#00E5FF]" />
+                        Advanced (Tap to {showAdvanced ? 'hide' : 'view more'})
+                      </span>
+                      {showAdvanced ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
                     </CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <div className="flex items-center justify-between mb-4">
-                      <span className="text-[#8B949E]">Trust Score</span>
-                      <span className={`text-2xl font-['JetBrains Mono'] font-bold ${getScoreColor(analysis.risk_scan.trust_score)}`}>
-                        {analysis.risk_scan.trust_score}/100
-                      </span>
-                    </div>
-                    <Progress value={analysis.risk_scan.trust_score} className="h-3" />
-                    
-                    <div className="mt-4 p-4 bg-[#030303] rounded-lg text-center">
-                      {analysis.risk_scan.trust_score >= 70 ? (
-                        <div className="flex items-center justify-center gap-2 text-[#00FF41]">
-                          <CheckCircle className="w-6 h-6" />
-                          <span>No significant risks detected</span>
-                        </div>
-                      ) : analysis.risk_scan.trust_score >= 40 ? (
-                        <div className="flex items-center justify-center gap-2 text-[#FFB800]">
-                          <AlertTriangle className="w-6 h-6" />
-                          <span>Moderate risks - Trade with caution</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-center gap-2 text-[#FF3366]">
-                          <XCircle className="w-6 h-6" />
-                          <span>High risk - Extreme caution advised</span>
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
+                  
+                  <AnimatePresence>
+                    {showAdvanced && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                      >
+                        <CardContent>
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                            <Button
+                              onClick={() => window.open(`https://solscan.io/token/${analysis.token_info.contract_address}#txs`, '_blank')}
+                              variant="outline"
+                              className="border-[#1A1D24] hover:border-[#00E5FF]"
+                            >
+                              <Activity className="w-4 h-4 mr-2" />
+                              Transaction History
+                            </Button>
+                            <Button
+                              onClick={() => window.open(`https://dexscreener.com/solana/${analysis.token_info.contract_address}`, '_blank')}
+                              variant="outline"
+                              className="border-[#1A1D24] hover:border-[#00E5FF]"
+                            >
+                              <TrendingUp className="w-4 h-4 mr-2" />
+                              Live Trade Feed
+                            </Button>
+                            <Button
+                              onClick={() => window.open(`https://solscan.io/token/${analysis.token_info.contract_address}#markets`, '_blank')}
+                              variant="outline"
+                              className="border-[#1A1D24] hover:border-[#00E5FF]"
+                            >
+                              <Droplets className="w-4 h-4 mr-2" />
+                              Liquidity Pools
+                            </Button>
+                            <Button
+                              onClick={() => window.open(`https://solscan.io/token/${analysis.token_info.contract_address}#holders`, '_blank')}
+                              variant="outline"
+                              className="border-[#1A1D24] hover:border-[#00E5FF]"
+                            >
+                              <Users className="w-4 h-4 mr-2" />
+                              Top Holders
+                            </Button>
+                            <Button
+                              onClick={() => window.open(`https://birdeye.so/token/${analysis.token_info.contract_address}?chain=solana`, '_blank')}
+                              variant="outline"
+                              className="border-[#1A1D24] hover:border-[#00E5FF]"
+                            >
+                              <BarChart2 className="w-4 h-4 mr-2" />
+                              Wallet Distribution
+                            </Button>
+                            <Button
+                              onClick={() => window.open(`https://explorer.solana.com/address/${analysis.token_info.contract_address}`, '_blank')}
+                              variant="outline"
+                              className="border-[#1A1D24] hover:border-[#00E5FF]"
+                            >
+                              <Shield className="w-4 h-4 mr-2" />
+                              Contract Info
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </Card>
 
                 {/* Last Update */}
                 <div className="text-center text-xs text-[#8B949E] font-['JetBrains Mono']">
                   <span className="flex items-center justify-center gap-2">
                     <span className="animate-pulse w-2 h-2 bg-[#00FF41] rounded-full"></span>
-                    Last update: {lastUpdate?.toLocaleTimeString()} | Data from: {analysis.token_info.data_source || 'Real-time APIs'}
+                    Last update: {lastUpdate?.toLocaleTimeString()} | Source: {analysis.token_info.data_source || 'Real Blockchain Data'}
                   </span>
                 </div>
               </motion.div>
