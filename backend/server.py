@@ -321,11 +321,28 @@ async def ftccheck_scan(verification: ContractVerification):
 # Real-time AI Search
 @api_router.get("/search/tokens")
 async def search_tokens(query: str):
-    """Real-time AI-powered token search"""
+    """Real-time AI-powered token search across all blockchains including FCOIN"""
     try:
         from unified_scanner import UnifiedBlockchainScanner
+        from fcoin_blockchain import FcoinBlockchain
         
         scanner = UnifiedBlockchainScanner()
+        fcoin = FcoinBlockchain()
+        
+        # Check if it's an FTC address
+        if fcoin.is_ftc_address(query) or fcoin.is_ftc_meme_address(query):
+            token_info = fcoin.get_ftc_token_info(query)
+            return {
+                "query": query,
+                "results": [{
+                    "type": "direct_match",
+                    "confidence": 100,
+                    **token_info
+                }],
+                "total": 1
+            }
+        
+        # Otherwise search other blockchains
         results = scanner.search_token_realtime(query)
         
         return {
@@ -339,6 +356,30 @@ async def search_tokens(query: str):
         raise HTTPException(
             status_code=500,
             detail=f"Search failed: {str(e)}"
+        )
+
+# Advanced FtcCheck with RugCheck-style analysis
+@api_router.post("/ftccheck/advanced")
+async def ftccheck_advanced(verification: ContractVerification):
+    """Advanced RugCheck-style analysis with ALL details"""
+    try:
+        from advanced_analyzer import AdvancedTokenAnalyzer
+        
+        analyzer = AdvancedTokenAnalyzer()
+        blockchain = verification.blockchain.lower() if verification.blockchain else 'auto'
+        
+        analysis = analyzer.full_rugcheck_analysis(
+            address=verification.contract_address,
+            blockchain=blockchain
+        )
+        
+        return analysis
+        
+    except Exception as e:
+        logging.error(f"Advanced analysis error: {str(e)}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Analysis failed: {str(e)}"
         )
 
 # Transaction Hash Lookup
