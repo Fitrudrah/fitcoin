@@ -1,22 +1,23 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Home, BarChart3, Zap, Shield, LogOut, Globe } from 'lucide-react';
+import { Home, BarChart3, Zap, Shield, LogOut, Globe, User } from 'lucide-react';
 import { Button } from './ui/button';
-import { WalletService } from '../services/wallet';
+import { FitWalletService } from '../services/fitwallet';
 
 export default function Navbar() {
   const navigate = useNavigate();
-  const isConnected = WalletService.isConnected();
+  const isConnected = FitWalletService.isConnected();
+  const user = FitWalletService.getUser();
 
   const handleLogout = () => {
-    WalletService.disconnect();
+    FitWalletService.disconnect();
     navigate('/');
   };
 
   return (
     <nav className="relative z-20 backdrop-blur-2xl bg-[#0b0c10]/60 border-b border-white/10 px-6 py-4">
       <div className="container mx-auto flex justify-between items-center">
-        <Link to="/" className="flex items-center gap-3" data-testid="nav-logo">
+        <Link to="/" className="flex items-center gap-3">
           <img 
             src="https://customer-assets.emergentagent.com/job_12d28315-0b15-4bb0-bdf3-43b37be6f898/artifacts/3wof4ob6_1000179865.jpg"
             alt="FTC"
@@ -28,56 +29,39 @@ export default function Navbar() {
         </Link>
 
         <div className="flex items-center gap-6">
-          <Link 
-            to="/dashboard" 
-            className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors duration-300"
-            data-testid="nav-dashboard"
-          >
+          <Link to="/dashboard" className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors">
             <Home className="w-4 h-4" />
             <span className="hidden md:inline">Dashboard</span>
           </Link>
-          <Link 
-            to="/exchange" 
-            className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors duration-300"
-            data-testid="nav-exchange"
-          >
+          <Link to="/exchange" className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors">
             <BarChart3 className="w-4 h-4" />
             <span className="hidden md:inline">Exchange</span>
           </Link>
-          <Link 
-            to="/mining" 
-            className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors duration-300"
-            data-testid="nav-mining"
-          >
+          <Link to="/mining" className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors">
             <Zap className="w-4 h-4" />
             <span className="hidden md:inline">Mining</span>
           </Link>
-          <Link 
-            to="/ftccheck" 
-            className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors duration-300"
-            data-testid="nav-ftccheck"
-          >
+          <Link to="/ftccheck" className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors">
             <Shield className="w-4 h-4" />
             <span className="hidden md:inline">FtcCheck</span>
           </Link>
-          <Link 
-            to="/ecosystem" 
-            className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors duration-300"
-            data-testid="nav-ecosystem"
-          >
+          <Link to="/ecosystem" className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors">
             <Globe className="w-4 h-4" />
             <span className="hidden md:inline">Ecosystem</span>
           </Link>
 
           {isConnected && (
-            <Button
-              onClick={handleLogout}
-              size="sm"
-              className="bg-transparent border border-white/20 text-white hover:border-white/50 hover:bg-white/5 transition-all duration-300"
-              data-testid="nav-logout"
-            >
-              <LogOut className="w-4 h-4" />
-            </Button>
+            <>
+              <Link to="/profile" className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors">
+                <User className="w-4 h-4" />
+                <span className="hidden md:inline font-['JetBrains Mono'] text-xs">
+                  {user?.ftc_address?.slice(0, 6)}...{user?.ftc_address?.slice(-4)}
+                </span>
+              </Link>
+              <Button onClick={handleLogout} size="sm" className="bg-transparent border border-white/20 hover:bg-white/5">
+                <LogOut className="w-4 h-4" />
+              </Button>
+            </>
           )}
         </div>
       </div>

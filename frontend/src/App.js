@@ -7,6 +7,7 @@ import Mining from './pages/Mining';
 import VerifyCA from './pages/VerifyCA';
 import FtcCheck from './pages/FtcCheck';
 import EcosystemMonitor from './pages/EcosystemMonitor';
+import Profile from './pages/Profile';
 import { Toaster } from 'sonner';
 import '@/App.css';
 
@@ -33,6 +34,7 @@ function App() {
           <Route path="/verify" element={<VerifyCA />} />
           <Route path="/ftccheck" element={<FtcCheck />} />
           <Route path="/ecosystem" element={<EcosystemMonitor />} />
+          <Route path="/profile" element={<Profile />} />
         </Routes>
       </BrowserRouter>
     </div>

@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Zap, TrendingUp, ArrowUpRight, ArrowDownRight, LogOut } from 'lucide-react';
+import { Zap, TrendingUp, ArrowUpRight, ArrowDownRight, LogOut, Send } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
-import { WalletService } from '../services/wallet';
+import { FitWalletService } from '../services/fitwallet';
 import api from '../services/api';
 import { toast } from 'sonner';
 import Navbar from '../components/Navbar';
@@ -16,21 +16,24 @@ export default function Dashboard() {
   const [transactions, setTransactions] = useState([]);
   const [trending, setTrending] = useState([]);
   const [isMining, setIsMining] = useState(false);
+  const [user, setUser] = useState(null);
 
   useEffect(() => {
-    if (!WalletService.isConnected()) {
+    if (!FitWalletService.isConnected()) {
       navigate('/');
       return;
     }
+    setUser(FitWalletService.getUser());
     fetchDashboardData();
   }, [navigate]);
 
   const fetchDashboardData = async () => {
     try {
+      const token = FitWalletService.getToken();
       const [balanceRes, statsRes, txRes, trendingRes] = await Promise.all([
-        api.get('/wallet/balance'),
-        api.get('/mining/stats'),
-        api.get('/transactions'),
+        api.get('/fitwallet/balance', { headers: { Authorization: `Bearer ${token}` } }),
+        api.get('/mining/stats', { headers: { Authorization: `Bearer ${token}` } }),
+        api.get('/transactions', { headers: { Authorization: `Bearer ${token}` } }),
         api.get('/crypto/trending')
       ]);
 
@@ -46,7 +49,8 @@ export default function Dashboard() {
   const handleMine = async () => {
     setIsMining(true);
     try {
-      const res = await api.post('/mining/start');
+      const token = FitWalletService.getToken();
+      const res = await api.post('/mining/start', {}, { headers: { Authorization: `Bearer ${token}` } });
       toast.success(`Mined ${res.data.ftc_mined} FTC!`);
       await fetchDashboardData();
     } catch (error) {
@@ -57,7 +61,7 @@ export default function Dashboard() {
   };
 
   const handleLogout = () => {
-    WalletService.disconnect();
+    FitWalletService.disconnect();
     navigate('/');
   };
 
