@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="14" time="134.657" timestamp="2026-03-22T06:44:30.788455+00:00" hostname="agent-env-f2fa8866-644e-470e-82fe-180c2beae646"><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestFtcCheckSolanaBlockchain" name="test_solana_bonk_returns_solana_chain" time="8.302" /><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestFtcCheckSolanaBlockchain" name="test_solana_returns_dex_pairs_on_solana" time="0.223" /><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestFtcCheckEthereumBlockchain" name="test_ethereum_pepe_returns_ethereum_chain" time="0.194" /><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestFtcCheckEthereumBlockchain" name="test_ethereum_returns_uniswap_pairs" time="0.201" /><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestFtcCheckBSCBlockchain" name="test_bsc_doge_returns_bsc_chain" time="0.207" /><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestFtcCheckBSCBlockchain" name="test_bsc_returns_pancakeswap_pairs" time="0.196" /><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestFtcCheckFCOINBlockchain" name="test_fcoin_returns_ecosystem_info" time="0.212" /><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestFtcCheckAutoDetect" name="test_auto_detect_solana_address" time="0.225" /><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestFtcCheckAutoDetect" name="test_auto_detect_fcoin_address" time="0.210" /><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestAISearchRealData" name="test_ai_search_returns_real_coingecko_data" time="30.076"><failure message="requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='fcoin-ecosystem.preview.emergentagent.com', port=443): Read timed out. (read timeout=30)">/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:534: in _make_request
+    response = conn.getresponse()
+               ^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/urllib3/connection.py:571: in getresponse
+    httplib_response = super().getresponse()
+                       ^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/http/client.py:1395: in getresponse
+    response.begin()
+/usr/local/lib/python3.11/http/client.py:325: in begin
+    version, status, reason = self._read_status()
+                              ^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/http/client.py:286: in _read_status
+    line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/socket.py:718: in readinto
+    return self._sock.recv_into(b)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/ssl.py:1314: in recv_into
+    return self.read(nbytes, buffer)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/ssl.py:1166: in read
+    return self._sslobj.read(len, buffer)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TimeoutError: The read operation timed out
+
+The above exception was the direct cause of the following exception:
+/root/.venv/lib/python3.11/site-packages/requests/adapters.py:644: in send
+    resp = conn.urlopen(
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:841: in urlopen
+    retries = retries.increment(
+/root/.venv/lib/python3.11/site-packages/urllib3/util/retry.py:490: in increment
+    raise reraise(type(error), error, _stacktrace)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/urllib3/util/util.py:39: in reraise
+    raise value
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:787: in urlopen
+    response = self._make_request(
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:536: in _make_request
+    self._raise_timeout(err=e, url=url, timeout_value=read_timeout)
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:367: in _raise_timeout
+    raise ReadTimeoutError(
+E   urllib3.exceptions.ReadTimeoutError: HTTPSConnectionPool(host='fcoin-ecosystem.preview.emergentagent.com', port=443): Read timed out. (read timeout=30)
+
+During handling of the above exception, another exception occurred:
+backend/tests/test_ftccheck_blockchain_v3.py:227: in test_ai_search_returns_real_coingecko_data
+    response = requests.get(f"{BASE_URL}/api/ai/search?query=bitcoin&amp;limit=5", timeout=30)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/api.py:73: in get
+    return request("get", url, params=params, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/api.py:59: in request
+    return session.request(method=method, url=url, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/sessions.py:589: in request
+    resp = self.send(prep, **send_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/sessions.py:703: in send
+    r = adapter.send(request, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/adapters.py:690: in send
+    raise ReadTimeout(e, request=request)
+E   requests.exceptions.ReadTimeout: HTTPSConnectionPool(host='fcoin-ecosystem.preview.emergentagent.com', port=443): Read timed out. (read timeout=30)</failure></testcase><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestLivePricesRealData" name="test_live_prices_returns_real_btc_price" time="31.412" /><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestLivePricesRealData" name="test_live_prices_returns_real_eth_price" time="60.172"><failure message="assert 502 == 200&#10; +  where 502 = &lt;Response [502]&gt;.status_code">backend/tests/test_ftccheck_blockchain_v3.py:271: in test_live_prices_returns_real_eth_price
+    assert response.status_code == 200
+E   assert 502 == 200
+E    +  where 502 = &lt;Response [502]&gt;.status_code</failure></testcase><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestMiningClaimAPI" name="test_mining_claim_updates_balance" time="0.646" /><testcase classname="backend.tests.test_ftccheck_blockchain_v3.TestSessionPersistence" name="test_token_remains_valid" time="2.177" /></testsuite></testsuites>
