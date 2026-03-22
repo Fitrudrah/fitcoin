@@ -250,6 +250,58 @@ export default function FtcCheck() {
                     <div className="font-['JetBrains Mono'] text-sm break-all">{analysis.token_info.contract_address}</div>
                   </div>
                   
+                  {/* Token Description */}
+                  {analysis.token_info.description && (
+                    <div className="mt-4 p-4 bg-gradient-to-r from-[#00E5FF]/10 to-[#B026FF]/10 rounded-lg border border-[#00E5FF]/30">
+                      <div className="text-xs text-[#8B949E] uppercase tracking-wider mb-2">Description</div>
+                      <div className="font-['Outfit'] text-sm text-white">{analysis.token_info.description}</div>
+                    </div>
+                  )}
+                  
+                  {/* Price Info */}
+                  {analysis.token_info.price_usd > 0 && (
+                    <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4">
+                      <div className="p-3 bg-[#030303] rounded-lg border border-[#1A1D24]">
+                        <div className="text-xs text-[#8B949E] mb-1">Price USD</div>
+                        <div className="font-['JetBrains Mono'] text-lg font-bold text-[#00FF41]">
+                          ${analysis.token_info.price_usd < 0.0001 
+                            ? analysis.token_info.price_usd.toExponential(2) 
+                            : analysis.token_info.price_usd.toFixed(6)}
+                        </div>
+                      </div>
+                      <div className="p-3 bg-[#030303] rounded-lg border border-[#1A1D24]">
+                        <div className="text-xs text-[#8B949E] mb-1">Market Cap</div>
+                        <div className="font-['JetBrains Mono'] text-lg font-bold text-[#00E5FF]">
+                          ${analysis.token_info.market_cap?.toLocaleString(undefined, {maximumFractionDigits: 0}) || '0'}
+                        </div>
+                      </div>
+                      {analysis.token_info.volume_24h > 0 && (
+                        <div className="p-3 bg-[#030303] rounded-lg border border-[#1A1D24]">
+                          <div className="text-xs text-[#8B949E] mb-1">24h Volume</div>
+                          <div className="font-['JetBrains Mono'] text-lg font-bold text-[#B026FF]">
+                            ${analysis.token_info.volume_24h?.toLocaleString(undefined, {maximumFractionDigits: 0}) || '0'}
+                          </div>
+                        </div>
+                      )}
+                      {analysis.token_info.price_change_24h !== undefined && (
+                        <div className="p-3 bg-[#030303] rounded-lg border border-[#1A1D24]">
+                          <div className="text-xs text-[#8B949E] mb-1">24h Change</div>
+                          <div className={`font-['JetBrains Mono'] text-lg font-bold ${analysis.token_info.price_change_24h >= 0 ? 'text-[#00FF41]' : 'text-[#FF3366]'}`}>
+                            {analysis.token_info.price_change_24h >= 0 ? '+' : ''}{analysis.token_info.price_change_24h?.toFixed(2)}%
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  
+                  {/* Data Source */}
+                  {analysis.token_info.data_source && (
+                    <div className="mt-4 flex items-center gap-2 text-xs text-[#8B949E]">
+                      <CheckCircle className="w-3 h-3 text-[#00FF41]" />
+                      <span>Data verified from: {analysis.token_info.data_source}</span>
+                    </div>
+                  )}
+                  
                   {/* Trading Platform Links */}
                   <div className="mt-6">
                     <div className="text-xs text-[#8B949E] uppercase tracking-wider mb-3">Trade / View on</div>
