@@ -3,7 +3,7 @@ from unified_scanner import UnifiedBlockchainScanner
 import requests
 import logging
 from typing import Dict, Optional, List
-from datetime import datetime
+from datetime import datetime, timezone
 import random
 
 logger = logging.getLogger(__name__)
@@ -250,5 +250,4 @@ class AdvancedTokenAnalyzer:
             })
         return txs
 
-from datetime import datetime
-from typing import List
+# End of AdvancedTokenAnalyzer class

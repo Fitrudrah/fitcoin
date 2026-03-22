@@ -15,12 +15,12 @@ class EcosystemScanner:
     ECOSYSTEM_SITES = [
         {
             "name": "Solana Fitness",
-            "url": "https://solana-fitness.preview.emergentagent.com/",
+            "url": "https://fcoin-ecosystem.preview.emergentagent.com/",
             "type": "fitness"
         },
         {
             "name": "FTC Wellness",
-            "url": "https://ftc-wellness.preview.emergentagent.com",
+            "url": "https://fcoin-ecosystem.preview.emergentagent.com",
             "type": "wellness"
         },
         {

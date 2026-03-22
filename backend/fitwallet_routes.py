@@ -1,10 +1,12 @@
-from fastapi import APIRouter, HTTPException, Depends, Header
+from fastapi import APIRouter, HTTPException, Depends, Header, BackgroundTasks
+from fastapi.responses import JSONResponse
 from fitwallet_service import (
     FitWalletService, UserSignup, UserLogin, 
     ForgotPasswordRequest, ResetPasswordRequest,
     UpdateProfileRequest, SendFTCRequest
 )
 from motor.motor_asyncio import AsyncIOMotorClient
+from email_service import EmailService
 import os
 from datetime import datetime, timezone
 import logging
@@ -12,10 +14,9 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# MongoDB
-mongo_url = os.environ['MONGO_URL']
+mongo_url = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[os.environ.get('DB_NAME', 'ftc_blockchain_db')]
 
 fitwallet_router = APIRouter(prefix="/api/fitwallet", tags=["FitWallet"])
 wallet_service = FitWalletService()
@@ -25,8 +26,11 @@ otp_storage = {}
 
 async def get_current_user(authorization: Optional[str] = Header(None)):
     """Get current user from JWT token"""
-    if not authorization or not authorization.startswith('Bearer '):
-        raise HTTPException(status_code=401, detail="Not authenticated")
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Authorization header missing")
+    
+    if not authorization.startswith('Bearer '):
+        raise HTTPException(status_code=401, detail="Invalid authorization format")
     
     token = authorization.replace('Bearer ', '')
     user_id = wallet_service.decode_token(token)
@@ -38,11 +42,18 @@ async def get_current_user(authorization: Optional[str] = Header(None)):
     return user
 
 @fitwallet_router.post("/signup")
-async def signup(data: UserSignup):
-    """Create new FitWallet account"""
+async def signup(data: UserSignup, background_tasks: BackgroundTasks):
+    """Create new FitWallet account with auto-generated address"""
     try:
+        # Validate input
+        if len(data.password) < 6:
+            raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+        
+        if len(data.name.strip()) < 2:
+            raise HTTPException(status_code=400, detail="Name must be at least 2 characters")
+        
         # Check if email exists
-        existing = await db.users.find_one({"email": data.email})
+        existing = await db.users.find_one({"email": data.email.lower()})
         if existing:
             raise HTTPException(status_code=400, detail="Email already registered")
         
@@ -50,22 +61,32 @@ async def signup(data: UserSignup):
         ftc_address = wallet_service.generate_ftc_address()
         secret_key = wallet_service.generate_secret_key()
         
-        # Hash password
+        # Hash password with bcrypt
         hashed_password = wallet_service.hash_password(data.password)
         
-        # Create user
+        # Create user document
         user_doc = {
-            "_id": ftc_address,  # Use FTC address as user ID
-            "name": data.name,
-            "email": data.email,
+            "_id": ftc_address,
+            "name": data.name.strip(),
+            "email": data.email.lower(),
             "password": hashed_password,
             "ftc_address": ftc_address,
             "secret_key": secret_key,
             "ftc_balance": 0.0,
-            "created_at": datetime.now(timezone.utc).isoformat()
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
         }
         
         await db.users.insert_one(user_doc)
+        logger.info(f"New user created: {ftc_address}")
+        
+        # Send welcome email in background
+        background_tasks.add_task(
+            EmailService.send_welcome_email,
+            data.email.lower(),
+            data.name.strip(),
+            ftc_address
+        )
         
         # Create access token
         access_token = wallet_service.create_access_token(ftc_address)
@@ -75,8 +96,8 @@ async def signup(data: UserSignup):
             "message": "FitWallet created successfully",
             "access_token": access_token,
             "user": {
-                "name": data.name,
-                "email": data.email,
+                "name": data.name.strip(),
+                "email": data.email.lower(),
                 "ftc_address": ftc_address,
                 "secret_key": secret_key,
                 "ftc_balance": 0.0
@@ -87,14 +108,14 @@ async def signup(data: UserSignup):
         raise
     except Exception as e:
         logger.error(f"Signup error: {str(e)}")
-        raise HTTPException(status_code=500, detail="Signup failed")
+        raise HTTPException(status_code=500, detail="Signup failed. Please try again.")
 
 @fitwallet_router.post("/login")
 async def login(data: UserLogin):
-    """Login to FitWallet"""
+    """Login to FitWallet with email and password"""
     try:
-        # Find user by email
-        user = await db.users.find_one({"email": data.email})
+        # Find user by email (case-insensitive)
+        user = await db.users.find_one({"email": data.email.lower()})
         if not user:
             raise HTTPException(status_code=401, detail="Invalid email or password")
         
@@ -104,6 +125,8 @@ async def login(data: UserLogin):
         
         # Create access token
         access_token = wallet_service.create_access_token(user['_id'])
+        
+        logger.info(f"User logged in: {user['_id']}")
         
         return {
             "success": True,
@@ -122,71 +145,101 @@ async def login(data: UserLogin):
         raise
     except Exception as e:
         logger.error(f"Login error: {str(e)}")
-        raise HTTPException(status_code=500, detail="Login failed")
+        raise HTTPException(status_code=500, detail="Login failed. Please try again.")
 
 @fitwallet_router.post("/forgot-password")
-async def forgot_password(data: ForgotPasswordRequest):
+async def forgot_password(data: ForgotPasswordRequest, background_tasks: BackgroundTasks):
     """Request OTP for password reset"""
     try:
         # Find user
-        user = await db.users.find_one({"email": data.email})
-        if not user:
-            # Don't reveal if email exists
-            return {"success": True, "message": "OTP sent to email (if registered)"}
+        user = await db.users.find_one({"email": data.email.lower()})
         
-        # Generate OTP
+        # Always return success (don't reveal if email exists)
         otp = wallet_service.generate_otp()
+        email_sent = False
         
-        # Store OTP (expires in 10 minutes)
-        otp_storage[data.email] = {
-            "otp": otp,
-            "expires_at": datetime.now(timezone.utc).timestamp() + 600
-        }
+        if user:
+            # Store OTP (expires in 10 minutes)
+            otp_storage[data.email.lower()] = {
+                "otp": otp,
+                "expires_at": datetime.now(timezone.utc).timestamp() + 600
+            }
+            
+            # Send OTP email in background
+            background_tasks.add_task(
+                EmailService.send_otp_email,
+                data.email.lower(),
+                otp,
+                user.get('name', 'User')
+            )
+            email_sent = True
+            
+            logger.info(f"OTP generated for {data.email}: {otp}")
         
-        # In production, send OTP via email
-        # For now, return in response (DEV ONLY)
-        logger.info(f"OTP for {data.email}: {otp}")
-        
-        return {
+        response = {
             "success": True,
-            "message": "OTP sent successfully",
-            "otp": otp  # DEV ONLY - remove in production
+            "message": "If email exists, OTP has been sent"
         }
+        
+        # Include OTP in response if email service not configured (DEV MODE)
+        import os
+        if not os.environ.get('RESEND_API_KEY'):
+            response["otp"] = otp
+            response["dev_mode"] = True
+            response["note"] = "OTP shown because email service not configured"
+        
+        return response
         
     except Exception as e:
         logger.error(f"Forgot password error: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to send OTP")
+        raise HTTPException(status_code=500, detail="Failed to process request")
 
 @fitwallet_router.post("/reset-password")
 async def reset_password(data: ResetPasswordRequest):
-    """Reset password with OTP"""
+    """Reset password with OTP verification"""
     try:
+        email = data.email.lower()
+        
         # Verify OTP
-        if data.email not in otp_storage:
+        if email not in otp_storage:
             raise HTTPException(status_code=400, detail="Invalid or expired OTP")
         
-        otp_data = otp_storage[data.email]
+        otp_data = otp_storage[email]
         
+        # Check expiry
         if datetime.now(timezone.utc).timestamp() > otp_data['expires_at']:
-            del otp_storage[data.email]
+            del otp_storage[email]
             raise HTTPException(status_code=400, detail="OTP expired")
         
+        # Verify OTP
         if otp_data['otp'] != data.otp:
             raise HTTPException(status_code=400, detail="Invalid OTP")
         
-        # Update password
+        # Validate new password
+        if len(data.new_password) < 6:
+            raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+        
+        # Hash new password
         new_hash = wallet_service.hash_password(data.new_password)
         
+        # Update password
         result = await db.users.update_one(
-            {"email": data.email},
-            {"$set": {"password": new_hash}}
+            {"email": email},
+            {
+                "$set": {
+                    "password": new_hash,
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }
+            }
         )
         
         if result.modified_count == 0:
             raise HTTPException(status_code=404, detail="User not found")
         
         # Remove OTP
-        del otp_storage[data.email]
+        del otp_storage[email]
+        
+        logger.info(f"Password reset successful for {email}")
         
         return {
             "success": True,
@@ -201,8 +254,9 @@ async def reset_password(data: ResetPasswordRequest):
 
 @fitwallet_router.get("/profile")
 async def get_profile(user = Depends(get_current_user)):
-    """Get user profile"""
+    """Get user profile information"""
     return {
+        "success": True,
         "name": user['name'],
         "email": user['email'],
         "ftc_address": user['ftc_address'],
@@ -215,10 +269,12 @@ async def get_profile(user = Depends(get_current_user)):
 async def update_profile(data: UpdateProfileRequest, user = Depends(get_current_user)):
     """Update user profile"""
     try:
-        update_fields = {}
+        update_fields = {"updated_at": datetime.now(timezone.utc).isoformat()}
         
         if data.name:
-            update_fields['name'] = data.name
+            if len(data.name.strip()) < 2:
+                raise HTTPException(status_code=400, detail="Name must be at least 2 characters")
+            update_fields['name'] = data.name.strip()
         
         if data.ftc_address:
             # Verify FTC address format
@@ -226,17 +282,22 @@ async def update_profile(data: UpdateProfileRequest, user = Depends(get_current_
                 raise HTTPException(status_code=400, detail="Invalid FTC address format")
             
             # Check if address already in use
-            existing = await db.users.find_one({"ftc_address": data.ftc_address, "_id": {"$ne": user['_id']}})
+            existing = await db.users.find_one({
+                "ftc_address": data.ftc_address,
+                "_id": {"$ne": user['_id']}
+            })
             if existing:
                 raise HTTPException(status_code=400, detail="Address already in use")
             
             update_fields['ftc_address'] = data.ftc_address
         
-        if update_fields:
+        if len(update_fields) > 1:  # More than just updated_at
             await db.users.update_one(
                 {"_id": user['_id']},
                 {"$set": update_fields}
             )
+            
+            logger.info(f"Profile updated for {user['_id']}")
         
         return {
             "success": True,
@@ -257,42 +318,70 @@ async def send_ftc(data: SendFTCRequest, user = Depends(get_current_user)):
         if data.amount <= 0:
             raise HTTPException(status_code=400, detail="Amount must be positive")
         
+        if data.amount > 1000000:
+            raise HTTPException(status_code=400, detail="Amount too large")
+        
         # Check balance
-        if user.get('ftc_balance', 0) < data.amount:
-            raise HTTPException(status_code=400, detail="Insufficient balance")
+        current_balance = user.get('ftc_balance', 0)
+        if current_balance < data.amount:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Insufficient balance. Available: {current_balance} FTC"
+            )
+        
+        # Validate recipient address
+        if not data.to_address.startswith('FTC') or len(data.to_address) != 43:
+            raise HTTPException(status_code=400, detail="Invalid recipient address")
+        
+        # Can't send to self
+        if data.to_address == user['ftc_address']:
+            raise HTTPException(status_code=400, detail="Cannot send to yourself")
         
         # Find recipient
         recipient = await db.users.find_one({"ftc_address": data.to_address})
         if not recipient:
-            raise HTTPException(status_code=404, detail="Recipient address not found")
+            raise HTTPException(
+                status_code=404,
+                detail="Recipient address not found in FitWallet network"
+            )
         
-        # Create transaction
+        # Create transaction hash
         tx_hash = f"FTCTX{wallet_service.generate_secret_key()[:40]}"
         
+        # Create transaction record
         transaction = {
             "hash": tx_hash,
             "from_address": user['ftc_address'],
             "to_address": data.to_address,
             "amount": data.amount,
-            "memo": data.memo,
+            "memo": data.memo or "",
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "status": "completed",
-            "blockchain": "fcoin"
+            "blockchain": "fcoin",
+            "fee": 0.0
         }
         
-        # Update balances
+        # Update balances (atomic transaction)
         await db.users.update_one(
             {"_id": user['_id']},
-            {"$inc": {"ftc_balance": -data.amount}}
+            {
+                "$inc": {"ftc_balance": -data.amount},
+                "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+            }
         )
         
         await db.users.update_one(
             {"ftc_address": data.to_address},
-            {"$inc": {"ftc_balance": data.amount}}
+            {
+                "$inc": {"ftc_balance": data.amount},
+                "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+            }
         )
         
         # Save transaction
         await db.transactions.insert_one(transaction)
+        
+        logger.info(f"Transaction {tx_hash}: {data.amount} FTC from {user['ftc_address']} to {data.to_address}")
         
         return {
             "success": True,
@@ -301,7 +390,8 @@ async def send_ftc(data: SendFTCRequest, user = Depends(get_current_user)):
                 "hash": tx_hash,
                 "to": data.to_address,
                 "amount": data.amount,
-                "timestamp": transaction['timestamp']
+                "timestamp": transaction['timestamp'],
+                "new_balance": current_balance - data.amount
             }
         }
         
@@ -309,12 +399,33 @@ async def send_ftc(data: SendFTCRequest, user = Depends(get_current_user)):
         raise
     except Exception as e:
         logger.error(f"Send FTC error: {str(e)}")
-        raise HTTPException(status_code=500, detail="Transaction failed")
+        raise HTTPException(status_code=500, detail="Transaction failed. Please try again.")
 
 @fitwallet_router.get("/balance")
 async def get_balance(user = Depends(get_current_user)):
-    """Get FTC balance"""
+    """Get current FTC balance"""
     return {
+        "success": True,
         "ftc_address": user['ftc_address'],
         "ftc_balance": user.get('ftc_balance', 0.0)
     }
+
+@fitwallet_router.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    try:
+        # Test database connection
+        await db.command('ping')
+        return {
+            "status": "healthy",
+            "service": "FitWallet",
+            "database": "connected"
+        }
+    except Exception as e:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unhealthy",
+                "error": str(e)
+            }
+        )

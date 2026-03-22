@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, WebSocket, WebSocketDisconnect
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -496,6 +496,63 @@ async def get_wallet_balance(address: str = Depends(get_current_user)):
         "eth_balance": "0.0",
         "sol_balance": "0.0"
     }
+
+# WebSocket for real-time prices
+@api_router.websocket("/ws/prices")
+async def websocket_prices(websocket: WebSocket):
+    """WebSocket endpoint for real-time price updates"""
+    from websocket_manager import ws_manager
+    
+    await ws_manager.connect(websocket)
+    try:
+        while True:
+            # Keep connection alive and listen for client messages
+            data = await websocket.receive_text()
+            # Client can send ping/subscription messages
+            if data == "ping":
+                await websocket.send_json({"type": "pong"})
+    except WebSocketDisconnect:
+        await ws_manager.disconnect(websocket)
+    except Exception as e:
+        logger.error(f"WebSocket error: {str(e)}")
+        await ws_manager.disconnect(websocket)
+
+# AI-Powered Smart Search
+@api_router.get("/ai/search")
+async def ai_smart_search(query: str = "", limit: int = 20):
+    """AI-powered smart search across all blockchains"""
+    try:
+        from ai_search_service import ai_search
+        results = await ai_search.smart_search(query, limit)
+        return results
+    except Exception as e:
+        logger.error(f"AI search error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Search failed: {str(e)}")
+
+# Real-time Market Data
+@api_router.get("/market/live")
+async def get_live_market_data():
+    """Get real-time market data for dashboard"""
+    try:
+        from websocket_manager import ws_manager
+        prices = await ws_manager._fetch_prices()
+        
+        # Add global market stats
+        global_data = cg.get_global()
+        
+        return {
+            "prices": prices,
+            "global_stats": {
+                "total_market_cap": global_data.get("data", {}).get("total_market_cap", {}).get("usd", 0),
+                "total_volume_24h": global_data.get("data", {}).get("total_volume", {}).get("usd", 0),
+                "market_cap_change_24h": global_data.get("data", {}).get("market_cap_change_percentage_24h_usd", 0),
+                "active_cryptocurrencies": global_data.get("data", {}).get("active_cryptocurrencies", 0)
+            },
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+    except Exception as e:
+        logger.error(f"Live market data error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch market data")
 
 # Include the router in the main app
 app.include_router(api_router)

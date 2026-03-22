@@ -1,41 +1,49 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr
 from typing import Optional
 from datetime import datetime, timezone, timedelta
 import secrets
-import hashlib
+import bcrypt
 import random
 import string
 import jwt
 from fastapi import HTTPException
 import logging
+import os
 
 logger = logging.getLogger(__name__)
 
+# Get JWT secret from environment
+JWT_SECRET = os.getenv('JWT_SECRET', 'ftc-secret-key-change-in-production-2026')
+JWT_ALGORITHM = 'HS256'
+
 class FitWalletService:
-    """FitWallet - Custom wallet system for FCOIN BLOCKCHAIN"""
+    """FitWallet - Secure custom wallet system for FCOIN BLOCKCHAIN"""
     
     @staticmethod
     def generate_ftc_address() -> str:
         """Generate unique FTC wallet address"""
-        # Format: FTC + 40 hex characters
-        random_hex = secrets.token_hex(20)  # 40 chars
+        random_hex = secrets.token_hex(20)
         return f"FTC{random_hex.upper()}"
     
     @staticmethod
     def generate_secret_key() -> str:
         """Generate universal secret key (never changes)"""
-        # 64 character secret key
         return secrets.token_hex(32).upper()
     
     @staticmethod
     def hash_password(password: str) -> str:
-        """Hash password for secure storage"""
-        return hashlib.sha256(password.encode()).hexdigest()
+        """Hash password using bcrypt for secure storage"""
+        salt = bcrypt.gensalt()
+        return bcrypt.hashpw(password.encode('utf-8'), salt).decode('utf-8')
     
     @staticmethod
     def verify_password(password: str, hashed: str) -> bool:
-        """Verify password against hash"""
-        return hashlib.sha256(password.encode()).hexdigest() == hashed
+        """Verify password against bcrypt hash"""
+        try:
+            return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
+        except Exception as e:
+            logger.error(f"Password verification error: {str(e)}")
+            return False
     
     @staticmethod
     def generate_otp() -> str:
@@ -48,16 +56,22 @@ class FitWalletService:
         expire = datetime.now(timezone.utc) + expires_delta
         to_encode = {
             "sub": user_id,
-            "exp": expire
+            "exp": expire,
+            "iat": datetime.now(timezone.utc)
         }
-        return jwt.encode(to_encode, "ftc-secret-key-2026", algorithm="HS256")
+        return jwt.encode(to_encode, JWT_SECRET, algorithm=JWT_ALGORITHM)
     
     @staticmethod
     def decode_token(token: str) -> str:
         """Decode JWT token and return user_id"""
         try:
-            payload = jwt.decode(token, "ftc-secret-key-2026", algorithms=["HS256"])
-            return payload.get("sub")
+            payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+            user_id = payload.get("sub")
+            if not user_id:
+                raise HTTPException(status_code=401, detail="Invalid token")
+            return user_id
+        except jwt.ExpiredSignatureError:
+            raise HTTPException(status_code=401, detail="Token expired")
         except jwt.InvalidTokenError:
             raise HTTPException(status_code=401, detail="Invalid token")
 
