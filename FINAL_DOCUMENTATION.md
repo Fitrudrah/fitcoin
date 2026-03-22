@@ -111,7 +111,7 @@
 
 ## 🌐 LIVE PLATFORM:
 
-**URL:** https://fcoin-ecosystem.preview.emergentagent.com/
+**URL:** https://futurecoin-web4.preview.emergentagent.com/
 
 ### Pages:
 ```

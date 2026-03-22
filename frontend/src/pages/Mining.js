@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Zap, Activity, Clock, Wallet, Gift, TrendingUp } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -16,7 +16,7 @@ const TICK_INTERVAL = 1000; // 1 second for balance fluctuation
 
 export default function Mining() {
   const navigate = useNavigate();
-  const { user, isAuthenticated, isLoading, getToken, refreshUser } = useAuth();
+  const { user, isAuthenticated, isLoading, getToken } = useAuth();
   const [isMining, setIsMining] = useState(false);
   const [miningEndTime, setMiningEndTime] = useState(null);
   const [timeRemaining, setTimeRemaining] = useState(0);
@@ -27,9 +27,22 @@ export default function Mining() {
   const [lastClaimTime, setLastClaimTime] = useState(null);
   const [walletBalance, setWalletBalance] = useState(0);
   
-  const miningIntervalRef = useRef(null);
-  const claimIntervalRef = useRef(null);
+  // Use refs for intervals to prevent memory leaks
   const tickIntervalRef = useRef(null);
+  const claimIntervalRef = useRef(null);
+  const timerIntervalRef = useRef(null);
+  const isMountedRef = useRef(true);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (tickIntervalRef.current) clearInterval(tickIntervalRef.current);
+      if (claimIntervalRef.current) clearInterval(claimIntervalRef.current);
+      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+    };
+  }, []);
 
   // Check wallet connection after auth loads
   useEffect(() => {
@@ -44,99 +57,102 @@ export default function Mining() {
   }, [isAuthenticated, isLoading, navigate]);
 
   const fetchWalletBalance = async () => {
+    if (!isMountedRef.current) return;
     try {
       const token = getToken();
       const response = await api.get('/fitwallet/balance', {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setWalletBalance(response.data.ftc_balance || 0);
+      if (isMountedRef.current) {
+        setWalletBalance(response.data.ftc_balance || 0);
+      }
     } catch (error) {
       console.error('Balance fetch error:', error);
     }
   };
 
-  // Mining tick - fluctuate balance
+  // Mining tick - optimized to prevent memory leaks
   const miningTick = useCallback(() => {
-    if (!isMining) return;
+    if (!isMountedRef.current) return;
     
     // Random FTC generation per second (0.0001 - 0.001 FTC)
     const ftcPerSecond = Math.random() * 0.0009 + 0.0001;
-    setPendingFTC(prev => {
-      const newPending = prev + ftcPerSecond;
-      return Math.round(newPending * 10000) / 10000;
-    });
-    setTotalMined(prev => {
-      const newTotal = prev + ftcPerSecond;
-      return Math.round(newTotal * 10000) / 10000;
-    });
+    setPendingFTC(prev => Math.round((prev + ftcPerSecond) * 10000) / 10000);
+    setTotalMined(prev => Math.round((prev + ftcPerSecond) * 10000) / 10000);
     
-    // Fluctuate mining power
+    // Fluctuate mining power less frequently
     setMiningPower(prev => {
-      const fluctuation = (Math.random() - 0.5) * 10;
+      const fluctuation = (Math.random() - 0.5) * 5;
       return Math.max(10, Math.min(150, prev + fluctuation));
     });
-  }, [isMining]);
+  }, []);
 
-  // Auto-claim every 60 seconds
+  // Auto-claim every 60 seconds - optimized
   const autoClaim = useCallback(async () => {
-    if (!isMining || pendingFTC <= 0) return;
+    if (!isMountedRef.current) return;
     
-    const amountToClaim = pendingFTC;
-    
-    try {
-      const token = getToken();
+    setPendingFTC(currentPending => {
+      if (currentPending <= 0) return currentPending;
       
-      // Send mining result to backend
-      await api.post('/mining/claim', {
-        amount: amountToClaim
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const amountToClaim = currentPending;
       
-      // Update states
-      setClaimedFTC(prev => prev + amountToClaim);
-      setPendingFTC(0);
-      setLastClaimTime(Date.now());
-      setWalletBalance(prev => prev + amountToClaim);
+      // Async claim in background
+      (async () => {
+        try {
+          const token = getToken();
+          await api.post('/mining/claim', {
+            amount: amountToClaim
+          }, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          
+          if (isMountedRef.current) {
+            setClaimedFTC(prev => prev + amountToClaim);
+            setLastClaimTime(Date.now());
+            setWalletBalance(prev => prev + amountToClaim);
+            toast.success(`Auto-claimed ${amountToClaim.toFixed(4)} FTC to FitWallet!`);
+          }
+        } catch (error) {
+          console.error('Auto-claim error:', error);
+          if (isMountedRef.current) {
+            setClaimedFTC(prev => prev + amountToClaim);
+          }
+        }
+      })();
       
-      toast.success(`Auto-claimed ${amountToClaim.toFixed(4)} FTC to FitWallet!`);
-      
-    } catch (error) {
-      console.error('Auto-claim error:', error);
-      // Still update local state even if backend fails
-      setClaimedFTC(prev => prev + amountToClaim);
-      setPendingFTC(0);
-    }
-  }, [isMining, pendingFTC, getToken]);
+      return 0; // Reset pending
+    });
+  }, [getToken]);
 
-  // Timer countdown
+  // Timer countdown - optimized with cleanup
   useEffect(() => {
-    if (!miningEndTime) return;
+    if (!miningEndTime || !isMining) return;
     
-    const timerInterval = setInterval(() => {
+    timerIntervalRef.current = setInterval(() => {
+      if (!isMountedRef.current) return;
+      
       const remaining = miningEndTime - Date.now();
       if (remaining <= 0) {
-        // Mining session complete
         setIsMining(false);
         setTimeRemaining(0);
         setMiningEndTime(null);
-        autoClaim(); // Final claim
+        autoClaim();
         toast.success('Mining session complete! All FTC claimed to wallet.');
-        clearInterval(timerInterval);
+        if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       } else {
         setTimeRemaining(remaining);
       }
     }, 1000);
     
-    return () => clearInterval(timerInterval);
-  }, [miningEndTime, autoClaim]);
+    return () => {
+      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+    };
+  }, [miningEndTime, isMining, autoClaim]);
 
-  // Mining tick interval
+  // Mining tick interval - optimized
   useEffect(() => {
     if (isMining) {
       tickIntervalRef.current = setInterval(miningTick, TICK_INTERVAL);
-    } else {
-      if (tickIntervalRef.current) clearInterval(tickIntervalRef.current);
     }
     
     return () => {
@@ -144,12 +160,10 @@ export default function Mining() {
     };
   }, [isMining, miningTick]);
 
-  // Auto-claim interval
+  // Auto-claim interval - optimized
   useEffect(() => {
     if (isMining) {
       claimIntervalRef.current = setInterval(autoClaim, CLAIM_INTERVAL);
-    } else {
-      if (claimIntervalRef.current) clearInterval(claimIntervalRef.current);
     }
     
     return () => {
@@ -157,7 +171,7 @@ export default function Mining() {
     };
   }, [isMining, autoClaim]);
 
-  const startMining = async () => {
+  const startMining = useCallback(async () => {
     if (!isAuthenticated) {
       toast.error('Please connect your FitWallet first');
       return;
@@ -171,13 +185,11 @@ export default function Mining() {
     setLastClaimTime(Date.now());
     
     toast.success('Mining started! FTC will be auto-claimed every 60 seconds.');
-  };
+  }, [isAuthenticated]);
 
-  const stopMining = async () => {
+  const stopMining = useCallback(async () => {
     // Claim remaining before stopping
-    if (pendingFTC > 0) {
-      await autoClaim();
-    }
+    autoClaim();
     
     setIsMining(false);
     setMiningEndTime(null);
@@ -185,24 +197,31 @@ export default function Mining() {
     setMiningPower(0);
     
     toast.info('Mining stopped. All pending FTC claimed.');
-  };
+  }, [autoClaim]);
 
-  const manualClaim = async () => {
+  const manualClaim = useCallback(async () => {
     if (pendingFTC <= 0) {
       toast.info('No pending FTC to claim');
       return;
     }
-    await autoClaim();
-  };
+    autoClaim();
+  }, [pendingFTC, autoClaim]);
 
-  const formatTime = (ms) => {
+  const formatTime = useCallback((ms) => {
     const hours = Math.floor(ms / (60 * 60 * 1000));
     const minutes = Math.floor((ms % (60 * 60 * 1000)) / (60 * 1000));
     const seconds = Math.floor((ms % (60 * 1000)) / 1000);
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-  };
+  }, []);
 
-  const miningProgress = miningEndTime ? ((MINING_DURATION - timeRemaining) / MINING_DURATION) * 100 : 0;
+  const miningProgress = useMemo(() => {
+    return miningEndTime ? ((MINING_DURATION - timeRemaining) / MINING_DURATION) * 100 : 0;
+  }, [miningEndTime, timeRemaining]);
+
+  const claimCountdown = useMemo(() => {
+    if (!lastClaimTime) return 60;
+    return Math.max(0, 60 - Math.floor((Date.now() - lastClaimTime) / 1000) % 60);
+  }, [lastClaimTime, timeRemaining]); // timeRemaining as trigger for re-render
 
   // Show loading while auth initializes
   if (isLoading) {
@@ -409,7 +428,7 @@ export default function Mining() {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-[#8B949E]">Auto-transfer to FitWallet in:</span>
                     <span className="font-['JetBrains Mono'] font-bold text-[#00E5FF]">
-                      {60 - Math.floor((Date.now() - (lastClaimTime || Date.now())) / 1000) % 60}s
+                      {claimCountdown}s
                     </span>
                   </div>
                   <p className="text-xs text-[#8B949E] mt-2">

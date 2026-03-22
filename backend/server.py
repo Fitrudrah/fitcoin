@@ -649,6 +649,14 @@ app.include_router(api_router)
 from fitwallet_routes import fitwallet_router
 app.include_router(fitwallet_router)
 
+# Include Admin router
+from admin_routes import admin_router
+app.include_router(admin_router)
+
+# Include Subscription router
+from subscription_routes import subscription_router
+app.include_router(subscription_router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,

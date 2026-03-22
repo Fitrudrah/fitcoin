@@ -7,6 +7,7 @@ import Navbar from '../components/Navbar';
 import { toast } from 'sonner';
 import AISmartSearch from '../components/AISmartSearch';
 import LivePricesTicker from '../components/LivePricesTicker';
+import PriceChart from '../components/PriceChart';
 
 export default function Exchange() {
   const [selectedCoin, setSelectedCoin] = useState(null);
@@ -40,11 +41,21 @@ export default function Exchange() {
             {/* AI Smart Search - Takes 2 columns */}
             <div className="lg:col-span-2">
               <AISmartSearch onSelect={handleCoinSelect} />
+              
+              {/* Price Chart - Shows when coin is selected */}
+              {selectedCoin && (
+                <div className="mt-6">
+                  <PriceChart 
+                    coin={selectedCoin} 
+                    onClose={() => setSelectedCoin(null)} 
+                  />
+                </div>
+              )}
             </div>
 
             {/* Live Prices Sidebar */}
             <div className="lg:col-span-1">
-              <LivePricesTicker />
+              <LivePricesTicker onSelectCoin={handleCoinSelect} />
             </div>
           </div>
         </div>

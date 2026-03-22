@@ -8,6 +8,10 @@ import VerifyCA from './pages/VerifyCA';
 import FtcCheck from './pages/FtcCheck';
 import EcosystemMonitor from './pages/EcosystemMonitor';
 import Profile from './pages/Profile';
+import Subscription from './pages/Subscription';
+import AdminLogin from './pages/AdminLogin';
+import AdminDashboard from './pages/AdminDashboard';
+import TransactionHistory from './pages/TransactionHistory';
 import { Toaster } from 'sonner';
 import { AuthProvider } from './context/AuthContext';
 import '@/App.css';
@@ -37,6 +41,10 @@ function App() {
             <Route path="/ftccheck" element={<FtcCheck />} />
             <Route path="/ecosystem" element={<EcosystemMonitor />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/subscription" element={<Subscription />} />
+            <Route path="/admin" element={<AdminLogin />} />
+            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/transactions" element={<TransactionHistory />} />
           </Routes>
         </BrowserRouter>
       </div>

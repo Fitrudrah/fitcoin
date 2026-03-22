@@ -3,8 +3,14 @@ import { TrendingUp, TrendingDown, Wifi, WifiOff, RefreshCw } from 'lucide-react
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import useLivePrices from '../hooks/useLivePrices';
 
-export default function LivePricesTicker() {
+export default function LivePricesTicker({ onSelectCoin }) {
   const { prices, isConnected, lastUpdate, reconnect } = useLivePrices();
+
+  const handleCoinClick = (coin) => {
+    if (onSelectCoin) {
+      onSelectCoin(coin);
+    }
+  };
 
   return (
     <Card className="bg-[#0B0C10] border-[#1A1D24]" data-testid="live-prices-card">
@@ -33,14 +39,15 @@ export default function LivePricesTicker() {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="space-y-2 max-h-[400px] overflow-y-auto custom-scrollbar" data-testid="live-prices-list">
-          {prices.slice(0, 10).map((coin, idx) => {
+        <div className="space-y-2 max-h-[500px] overflow-y-auto custom-scrollbar" data-testid="live-prices-list">
+          {prices.slice(0, 15).map((coin, idx) => {
             const isPositive = (coin.price_change_24h || 0) >= 0;
             
             return (
               <div 
                 key={coin.id || idx}
-                className="flex items-center justify-between p-3 bg-[#030303] rounded-lg border border-[#1A1D24] hover:border-[#00E5FF]/30 transition-all duration-300"
+                onClick={() => handleCoinClick(coin)}
+                className="flex items-center justify-between p-3 bg-[#030303] rounded-lg border border-[#1A1D24] hover:border-[#00E5FF]/30 transition-all duration-300 cursor-pointer hover:bg-[#0B0C10]"
                 data-testid={`price-item-${coin.symbol}`}
               >
                 <div className="flex items-center gap-3">

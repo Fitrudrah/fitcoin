@@ -268,8 +268,8 @@ REACT_APP_BACKEND_URL=https://your-domain.com
 ```
 
 ## 📱 Live Demo
-- **Main App**: https://fcoin-ecosystem.preview.emergentagent.com/
-- **FtcCheck**: https://fcoin-ecosystem.preview.emergentagent.com/ftccheck
+- **Main App**: https://futurecoin-web4.preview.emergentagent.com/
+- **FtcCheck**: https://futurecoin-web4.preview.emergentagent.com/ftccheck
 
 ## 🔮 Future Enhancements
 

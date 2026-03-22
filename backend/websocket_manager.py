@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import time
 from typing import Dict, Set
 from fastapi import WebSocket
 from pycoingecko import CoinGeckoAPI
@@ -8,14 +9,35 @@ from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
+# Global cache with TTL
+class PriceCache:
+    def __init__(self, ttl_seconds: int = 30):
+        self.cache: Dict = {}
+        self.timestamp: float = 0
+        self.ttl = ttl_seconds
+    
+    def is_valid(self) -> bool:
+        return (time.time() - self.timestamp) < self.ttl
+    
+    def get(self) -> Dict:
+        return self.cache if self.is_valid() else {}
+    
+    def set(self, data: Dict):
+        self.cache = data
+        self.timestamp = time.time()
+
+# Global price cache (30 second TTL)
+price_cache = PriceCache(ttl_seconds=30)
+
 class WebSocketManager:
-    """Manage WebSocket connections for real-time price updates"""
+    """Manage WebSocket connections for real-time price updates with caching"""
     
     def __init__(self):
         self.active_connections: Set[WebSocket] = set()
         self.cg = CoinGeckoAPI()
-        self.price_cache: Dict = {}
         self.is_running = False
+        self.last_fetch_error: str = None
+        self.consecutive_errors: int = 0
     
     async def connect(self, websocket: WebSocket):
         """Accept new WebSocket connection"""
@@ -42,13 +64,21 @@ class WebSocketManager:
             await websocket.send_json({
                 "type": "initial",
                 "data": prices,
-                "timestamp": datetime.now(timezone.utc).isoformat()
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "cached": price_cache.is_valid()
             })
         except Exception as e:
             logger.error(f"Error sending initial data: {str(e)}")
     
     async def _fetch_prices(self) -> Dict:
-        """Fetch latest crypto prices from CoinGecko"""
+        """Fetch latest crypto prices from CoinGecko with caching"""
+        global price_cache
+        
+        # Return cached data if still valid
+        cached = price_cache.get()
+        if cached:
+            return cached
+        
         try:
             # Get top coins by market cap
             coins = await asyncio.to_thread(
@@ -59,6 +89,10 @@ class WebSocketManager:
                 page=1,
                 sparkline=False
             )
+            
+            # Reset error counter on success
+            self.consecutive_errors = 0
+            self.last_fetch_error = None
             
             # Format data for frontend
             formatted = []
@@ -77,12 +111,13 @@ class WebSocketManager:
                 })
             
             # Add simulated FTC price
+            ftc_price = 0.0847 + ((time.time() % 100) / 10000)
             formatted.insert(0, {
                 "id": "futurecoin",
                 "symbol": "FTC",
                 "name": "FutureCoin",
                 "image": "https://customer-assets.emergentagent.com/job_12d28315-0b15-4bb0-bdf3-43b37be6f898/artifacts/3wof4ob6_1000179865.jpg",
-                "current_price": 0.0847 + (asyncio.get_event_loop().time() % 0.01),
+                "current_price": round(ftc_price, 4),
                 "price_change_24h": 12.5,
                 "market_cap": 847000000,
                 "volume_24h": 15200000,
@@ -90,15 +125,36 @@ class WebSocketManager:
                 "low_24h": 0.0789
             })
             
-            self.price_cache = {"coins": formatted}
-            return self.price_cache
+            result = {"coins": formatted}
+            price_cache.set(result)
+            return result
             
         except Exception as e:
-            logger.error(f"Error fetching prices: {str(e)}")
-            return self.price_cache if self.price_cache else {"coins": []}
+            self.consecutive_errors += 1
+            self.last_fetch_error = str(e)
+            logger.error(f"Error fetching prices (attempt {self.consecutive_errors}): {str(e)}")
+            
+            # Return cached data even if expired, or empty
+            if price_cache.cache:
+                logger.info("Returning stale cached data due to API error")
+                return price_cache.cache
+            
+            # Return minimal FTC data if nothing available
+            return {"coins": [{
+                "id": "futurecoin",
+                "symbol": "FTC",
+                "name": "FutureCoin",
+                "image": "https://customer-assets.emergentagent.com/job_12d28315-0b15-4bb0-bdf3-43b37be6f898/artifacts/3wof4ob6_1000179865.jpg",
+                "current_price": 0.0847,
+                "price_change_24h": 12.5,
+                "market_cap": 847000000,
+                "volume_24h": 15200000,
+                "high_24h": 0.0912,
+                "low_24h": 0.0789
+            }]}
     
     async def _price_update_loop(self):
-        """Continuously send price updates to all connected clients"""
+        """Continuously send price updates to all connected clients with rate limiting"""
         self.is_running = True
         logger.info("Starting price update loop")
         
@@ -110,7 +166,8 @@ class WebSocketManager:
                 message = {
                     "type": "update",
                     "data": prices,
-                    "timestamp": datetime.now(timezone.utc).isoformat()
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "cached": price_cache.is_valid()
                 }
                 
                 disconnected = set()
@@ -124,12 +181,16 @@ class WebSocketManager:
                 for ws in disconnected:
                     self.active_connections.discard(ws)
                 
-                # Wait before next update (10 seconds)
-                await asyncio.sleep(10)
+                # Adaptive wait time based on errors
+                wait_time = 15 if self.consecutive_errors > 0 else 10
+                if self.consecutive_errors >= 3:
+                    wait_time = 30  # Back off more if many errors
+                
+                await asyncio.sleep(wait_time)
                 
             except Exception as e:
                 logger.error(f"Error in price update loop: {str(e)}")
-                await asyncio.sleep(5)
+                await asyncio.sleep(10)
         
         self.is_running = False
         logger.info("Price update loop stopped - no connections")

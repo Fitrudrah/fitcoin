@@ -165,14 +165,13 @@ async def forgot_password(data: ForgotPasswordRequest, background_tasks: Backgro
                 "expires_at": datetime.now(timezone.utc).timestamp() + 600
             }
             
-            # Send OTP email in background
+            # Send OTP email in background (mock mode - always succeeds)
             background_tasks.add_task(
                 EmailService.send_otp_email,
                 data.email.lower(),
                 otp,
                 user.get('name', 'User')
             )
-            email_sent = True
             
             logger.info(f"OTP generated for {data.email}: {otp}")
         
@@ -429,3 +428,46 @@ async def health_check():
                 "error": str(e)
             }
         )
+
+@fitwallet_router.get("/transactions")
+async def get_user_transactions(user = Depends(get_current_user)):
+    """Get all transactions for the current user"""
+    try:
+        # Get all transactions where user is sender or receiver
+        transactions = await db.transactions.find({
+            "$or": [
+                {"from_address": user['ftc_address']},
+                {"to_address": user['ftc_address']}
+            ]
+        }, {"_id": 0}).sort("timestamp", -1).to_list(100)
+        
+        # Also get mining claims
+        mining_claims = await db.mining_sessions.find({
+            "wallet_address": user['_id'],
+            "type": "auto_claim"
+        }, {"_id": 0}).sort("timestamp", -1).to_list(100)
+        
+        # Convert mining claims to transaction format
+        for claim in mining_claims:
+            transactions.append({
+                "hash": f"MINING_{claim.get('id', '')}",
+                "from_address": "FTC_MINING_POOL",
+                "to_address": user['ftc_address'],
+                "amount": claim.get('ftc_mined', 0),
+                "timestamp": claim.get('timestamp'),
+                "status": "completed",
+                "type": "mining",
+                "memo": f"Mining reward - {claim.get('mining_power', 0):.2f} MH/s"
+            })
+        
+        # Sort by timestamp
+        transactions.sort(key=lambda x: x.get('timestamp', ''), reverse=True)
+        
+        return {
+            "success": True,
+            "transactions": transactions[:100]  # Limit to 100
+        }
+        
+    except Exception as e:
+        logger.error(f"Get transactions error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch transactions")

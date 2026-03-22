@@ -32,7 +32,7 @@ const TRADING_PLATFORMS = {
     { name: 'DexScreener', url: (address) => `https://dexscreener.com/polygon/${address}`, icon: '📊' }
   ],
   fcoin: [
-    { name: 'FTC Exchange', url: (address) => `https://futurecoin-exchange.preview.emergentagent.com/?token=${address}`, icon: '💎' }
+    { name: 'FTC Exchange', url: (address) => `https://futurecoin-web4.preview.emergentagent.com/?token=${address}`, icon: '💎' }
   ]
 };
 

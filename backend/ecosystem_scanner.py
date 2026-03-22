@@ -15,12 +15,12 @@ class EcosystemScanner:
     ECOSYSTEM_SITES = [
         {
             "name": "Solana Fitness",
-            "url": "https://solana-fitness.preview.emergentagent.com/",
+            "url": "https://futurecoin-web4.preview.emergentagent.com/",
             "type": "fitness"
         },
         {
             "name": "FTC Wellness",
-            "url": "https://ftc-wellness.preview.emergentagent.com",
+            "url": "https://futurecoin-web4.preview.emergentagent.com",
             "type": "wellness"
         },
         {
@@ -35,7 +35,7 @@ class EcosystemScanner:
         },
         {
             "name": "Futurecoin Exchange",
-            "url": "https://futurecoin-exchange.preview.emergentagent.com/",
+            "url": "https://futurecoin-web4.preview.emergentagent.com/",
             "type": "exchange"
         },
         {

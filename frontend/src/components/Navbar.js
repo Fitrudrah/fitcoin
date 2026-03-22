@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Home, BarChart3, Zap, Shield, LogOut, Globe, User } from 'lucide-react';
+import { Home, BarChart3, Zap, Shield, LogOut, Globe, User, Crown, History } from 'lucide-react';
 import { Button } from './ui/button';
 import { useAuth } from '../context/AuthContext';
 
@@ -27,7 +27,7 @@ export default function Navbar() {
           </span>
         </Link>
 
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4 md:gap-6">
           <Link to="/dashboard" className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors">
             <Home className="w-4 h-4" />
             <span className="hidden md:inline">Dashboard</span>
@@ -48,12 +48,20 @@ export default function Navbar() {
             <Globe className="w-4 h-4" />
             <span className="hidden md:inline">Ecosystem</span>
           </Link>
+          <Link to="/subscription" className="flex items-center gap-2 text-sm hover:text-[#FFB800] transition-colors">
+            <Crown className="w-4 h-4" />
+            <span className="hidden md:inline">Plans</span>
+          </Link>
 
           {isAuthenticated && (
             <>
+              <Link to="/transactions" className="flex items-center gap-2 text-sm hover:text-[#00FF41] transition-colors">
+                <History className="w-4 h-4" />
+                <span className="hidden lg:inline">History</span>
+              </Link>
               <Link to="/profile" className="flex items-center gap-2 text-sm hover:text-[#00E5FF] transition-colors">
                 <User className="w-4 h-4" />
-                <span className="hidden md:inline font-['JetBrains Mono'] text-xs">
+                <span className="hidden lg:inline font-['JetBrains Mono'] text-xs">
                   {user?.ftc_address?.slice(0, 6)}...{user?.ftc_address?.slice(-4)}
                 </span>
               </Link>

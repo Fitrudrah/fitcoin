@@ -1,93 +1,102 @@
 <analysis>**original_problem_statement:** 
-Make a global Web4 Blockchain platform for Futurecoin (FTC). Features include real-time mining, token exchange, AI-detected CA verified search, and ecosystem integrations. Requirements include a Kali-themed dark UI, FtcCheck (a token risk scanner similar to RugCheck), an Ecosystem monitor to scrape FTC addresses from partner sites, FCOIN custom blockchain support, and FitWallet integration (replacing MetaMask to automatically generate FTC addresses, secret keys, and handle OTP-based authentication). 
+Make a global Web4 Blockchain platform for Futurecoin (FTC) with a Kali-themed dark UI. Features include FitWallet authentication, FtcCheck (token risk scanner), Ecosystem monitor, real-time AI-detected CA verified search, and live global exchange. User recently requested a 5-tier subscription system (Free to Pro @ 000) requiring admin approval via Transaction ID, and a dedicated Admin Panel with hardcoded credentials to manage approvals.
 
 **User's preferred language**: 
 INSTRUCT next agent to respond in **Hinglish (Hindi written in English script) / Hindi**. (e.g., समझ गया! मैं आपके लिए...)
 
 **what currently exists?** 
-A full-stack React + FastAPI application with a Kali cyberpunk dark theme. The platform includes a FitWallet authentication system (OTP, auto-generated keys/addresses), FtcCheck token scanner (supporting Ethereum, BSC, Polygon, Solana, and FCOIN), real-time mining simulation, crypto exchange dashboard, and an AI ecosystem monitor that scrapes specific domains for FTC addresses.
+A functional React + FastAPI application. Includes session persistence (AuthContext), WebSockets for live market prices, an AI smart search, and an FtcCheck scanner that fetches **100% REAL data** from DexScreener/CoinGecko filtered strictly by the selected blockchain (Solana, Ethereum, BSC, etc.). The Mining page features a 1-tap 3-hour continuous mining simulation with 60-second auto-claims to the FitWallet. Trading platform redirect links (Jupiter, Uniswap, etc.) are integrated into search results.
 
 **Last working item**: 
-    - Last item agent was working: Fixing critical backend security issues (bcrypt password hashing, securing JWT secrets in , routing) to make the application production-ready based on the user's prompt. Tested the FitWallet backend flow using .
-    - Status: USER VERIFICATION PENDING
-    - Agent Testing Done: Y (Bash/Curl testing)
-    - Which testing method agent to use? Frontend testing agent to thoroughly test the newly built FitWallet UI modal and OTP flow, as Playwright crashed in the previous run.
+    - Last item agent was working: Building the Admin Panel and Subscription tier system. The agent created the backend routes (, ) and frontend pages (, , ), and registered the backend routes in .
+    - Status: IN PROGRESS
+    - Agent Testing Done: N (Context ended right after file creation)
+    - Which testing method agent to use? Frontend testing agent or manual screenshot/curl to verify Admin login and Subscription checkout flow. 
     - User Testing Done: N
 
 **All Pending/In progress Issue list**:
-  Issue 1: FitWallet Frontend End-to-End Flow & Playwright Crash (P0)
-  Issue 2: Linting Errors in advanced_analyzer.py (P1)
+  Issue 1: Connect Admin & Subscription Pages to Frontend Router (P0)
+  Issue 2: Ask user for Resend API Key for Real OTPs (P1)
   
   Issues Detail:
   - Issue 1: 
-     - Attempted fixes: Agent created  and updated  and  to replace MetaMask. Tried running Playwright screenshot tool, but the browser crashed/failed.
-     - Next debug checklist: Check , verify if the React app compiles cleanly without runtime errors, and ensure the UI successfully talks to the  endpoints for Login/Signup/OTP.
-     - Why fix this issue and what will be achieved with the fix? FitWallet is the primary authentication method requested by the user. If the modal fails, users cannot access the platform.
-     - Status: TESTING PENDING
+     - Attempted fixes: Agent created the component files but did not update  to include the routes (e.g., , ), nor did it add links in the Navbar/Dashboard.
+     - Next debug checklist: Update  and add navigation links. Test the complete UI flow from User Subscription -> Admin Login -> Admin Approval.
+     - Why fix this issue and what will be achieved with the fix? Completes the user's latest request for monetization and admin control.
+     - Status: IN PROGRESS
      - Is recurring issue? N
-     - Should Test frontend/backend/both after fix? Frontend
+     - Should Test frontend/backend/both after fix? Both
      - Blocked on other issue: None
   - Issue 2: 
-     - Attempted fixes: Agent wrote  but received a linting warning (). Attempted  but it failed, and the agent moved on.
-     - Next debug checklist:  (add ).
-     - Why fix this issue and what will be achieved with the fix? Prevents backend runtime crashes when evaluating complex FCOIN/Token metrics.
-     - Status: NOT STARTED
-     - Is recurring issue? N
+     - Attempted fixes: Agent installed Resend and created  to send real OTPs for FitWallet, but a hardcoded or missing  will cause this to fail in the deployed environment.
+     - Next debug checklist: Verify  for . Ask the user for the key or ensure fallback logic works.
+     - Why fix this issue and what will be achieved with the fix? Ensures actual OTPs reach users for FitWallet security.
+     - Status: TESTING PENDING
+     - Is recurring issue? Y (Mentioned in previous forks)
      - Should Test frontend/backend/both after fix? Backend
      - Blocked on other issue: None
 
 **In progress Task List**: 
-  None actively in progress (agent marked task as finished), but frontend verification is highly pending.
+  Task 1: Complete Subscription UI and Admin Approval Workflow (P0)
+  Task Detail:
+  - Task 1: 
+     - Where to resume: Link , , and  in the frontend router. Implement the database logic to store user subscriptions and update their status upon admin approval.
+     - What will be achieved with this? Fulfills the user's exact criteria for 5 subscription tiers and manual admin verification via TxID.
+     - Status: IN PROGRESS
+     - Should Test frontend/backend/both after fix? Both
+     - Blocked on something: None
 
 **Upcoming and Future Tasks**
     Upcoming Tasks:
-    - Task 1 (P0): Test the complete FitWallet auth flow UI (Signup -> OTP -> Auto-generate address/key -> Send FTC).
-    - Task 2 (P1): Implement actual Email dispatching for FitWallet OTP (currently OTP is mocked or bypassed in backend API). Call  for Resend/SendGrid.
+    - Task 1 (P1): Implement CoinGecko request caching to prevent rate-limit timeout errors on the Live Prices WebSocket and Search endpoints.
     Future Tasks:
-    - Task 3 (P2): Implement WebSocket live price updates in the Exchange/Dashboard for real-time market movements.
+    - Task 2 (P2): Build a Transaction History page for FitWallet.
+    - Task 3 (P2): Add price charts with historical data for the Global Exchange.
 
 **Completed work in this session**
-- React and FastAPI project scaffold setup (DONE)
-- Kali-themed UI styling implementation (DONE)
-- FtcCheck token scanner with Solana, ETH, BSC, Polygon, and FCOIN support (DONE)
-- Ecosystem AI monitor scraping FTC addresses from external sites (DONE)
-- Custom FitWallet backend and frontend creation, removing MetaMask (DONE)
-- Backend security patches for production readiness (DONE)
+- Linting fix in  (DONE)
+- WebSocket Live Prices and AI Smart Search integration (DONE)
+- Session persistence via  to prevent logout on refresh (DONE)
+- Real Data Integration (DexScreener/CoinGecko) removing all fake/mocked coin data (DONE)
+- FtcCheck strictly filtered by selected blockchain (Solana, Eth, BSC, Polygon) (DONE)
+- Trading platform redirect links (Jupiter, Uniswap, Birdeye) in search/scan results (DONE)
+- 3-hour continuous mining logic with 60-second auto-transfer UI (DONE)
+- Backend boilerplate for Admin and Subscriptions created (DONE)
 
 **Earlier issues found/mentioned but not fixed**
-   Issue 1:
-   - Debug checklist: . Check how OTPs are handled. 
-   - Why to solve this issue and what will be achieved with this? The agent noted that the app does not send real emails for OTP, which is a major security flaw for production. Need to integrate a proper email provider.
-   - Should Test frontend/backend/both after fix: Backend
-   - Is recurring issue? N
+   Issue 1: Playwright Browser Crashing on Mining Page
+   - Debug checklist: Review Playwright testing parameters or check for infinite loops in frontend React  hooks on the Mining page.
+   - Why to solve this issue and what will be achieved with this? Ensures automated E2E testing doesn't fail due to browser memory limits.
+   - Should Test frontend/backend/both after fix: Frontend
+   - Is recurring issue? Y
 
 **Known issue recurrence from previous fork**
-  - Issue recurrence in previous fork: None (first session)
-  - Recurrence count: 0
-  - Status: NOT STARTED
+  - Issue recurrence in previous fork: Playwright crash during  execution on specific frontend pages.
+  - Recurrence count: 2
+  - Status: BLOCKED (Agent resorted to manual screenshot/curl testing when it crashed)
 
 **Code Architecture**
 
 
 **Key Technical Concepts**
-Frontend: React, React Router, Tailwind CSS, Shadcn UI, Recharts.
-Backend: FastAPI, MongoDB (Motor), Web3.py, Solana.py, Pycoingecko, BeautifulSoup4, Bcrypt, PyJWT.
+React Context API for session management. FastAPI WebSockets for real-time data. Motor (Async MongoDB). External API aggregation (DexScreener, CoinGecko) for verified on-chain analytics.
 
 **key DB schema**
-  - users: {wallet_address, email, password_hash, secret_key, ftc_mined, mining_power}
-  - scans: {contract_address, blockchain, score, risk_level}
+  - users: {wallet_address, email, password_hash, secret_key, ftc_balance, ftc_mined, role (needs updating for admin/subscription status)}
+  - subscriptions: {user_id, plan_name, tx_id, status (pending/approved)}
 
 **changes in tech stack**
-  - Replaced standard Web3/MetaMask wallet integration with a custom  OTP authentication flow using Python's  and . Added  Python package for Solana network integration. Added  for ecosystem URL scanning.
+  - Implemented React Context () to replace scattered localStorage checks. Added usage: websockets [--version | <uri>] for FastAPI.
 
 **All files of reference** 
-  -  & : Critical newly added files controlling the FitWallet auth logic instead of Web3.
-  - : Primary entrypoint for user authentication.
-  - : Contains the Kali-theme requirements.
-  - : Contains the agent's final report on system capabilities.
+  -  (Needs React Router updates for new pages)
+  -  &  (Newly created logic)
+  - , ,  (Newly created UI)
+  -  (Main entry point)
 
 **Areas that need refactoring**: 
- contains unresolved linting errors ( is undefined). Needs typing imports added.
+  - Frontend Routing: Newly created Admin and Subscription pages are completely orphaned and inaccessible until added to .
+  - Email Service:  is configured for Resend, but without actual API keys in , OTP flows might break in the deployed production environment.
 
 **key api endpoints**
   - 
@@ -98,40 +107,45 @@ Backend: FastAPI, MongoDB (Motor), Web3.py, Solana.py, Pycoingecko, BeautifulSou
   - 
 
 **Critical Info for New Agent** 
-DO NOT prompt the user to use MetaMask or standard Web3 wallets. The user explicitly requested , an internal wallet system that automatically generates an FTC address and a secret key linked to an Email/Password + OTP login. Make sure the FitWallet flow is robust. The frontend UI Playwright test crashed on the last attempt, so manual or testing-agent verification of the frontend FitWallet modal is highly necessary.
+The user provided **EXACT credentials** for the Admin Panel that MUST be used:
+- Username: 
+- Password: 
+- Secret code: 
+You MUST use these for the Admin Login page. Also, ensure the newly created Subscription and Admin pages are imported and linked in . The user noted the app is now actively deployed to a live production environment, meaning  configurations (like Resend API keys) need to be reliable. Always respond in Hinglish.
 
 **documents and test reports created in this job** 
-  - /app/design_guidelines.json
-  - /app/FINAL_DOCUMENTATION.md
+  - /app/memory/PRD.md
+  - /app/test_reports/iteration_1.json
+  - /app/test_reports/iteration_2.json
 
 **Last 10 User Messages and any pending HUMAN messages** 
- 1. Request to fix final security errors and ensure a fully working application. (COMPLETED)
- 2. Inquiry if app is fully ready for deployment. (COMPLETED)
- 3. Request to finish the FitWallet UI in the shortest time possible. (COMPLETED)
- 4. Request to completely replace MetaMask with Fitwallet, featuring auto-generated FTC addresses, secret keys, and OTP screen resets. (COMPLETED)
- 5. Request to add FCOIN blockchain support to FtcCheck. (COMPLETED)
- 6. Provided FCOIN sample addresses and requested accurate integration. (COMPLETED)
- 7. Reported Ftc scan not working properly; requested Solana network integration. (COMPLETED)
- 8. Requested AI Ecosystem tool to fetch and verify FTC addresses from specific domain links. (COMPLETED)
- 9. Requested a token scanner similar to RugCheck called FtcCheck. (COMPLETED)
- 10. Initial detailed prompt outlining the entire platform scope. (COMPLETED)
+ 1. Requested 5 subscription options (Free to Pro), manual TxID approval by Admin, and an Admin Login (Fitrudrah/786786/0000) with forgot password OTP. (IN PROGRESS)
+ 2. Requested trading platform redirect links on tap, 3-hour continuous mining on a single tap, and double-tap for details. (COMPLETED)
+ 3. Requested FtcCheck scanner to strictly search the *selected* blockchain only (e.g., Solana dropdown -> Solana results). (COMPLETED)
+ 4. Emphasized using ONLY REAL DATA (no fake coins) for the ecosystem, FtcCheck, and Global exchange. (COMPLETED)
+ 5. Requested fix for auto-logout issue when refreshing the page. (COMPLETED)
+ 6. Provided sample Solana/FCOIN addresses and asked for mining auto-transfer every 60 seconds. (COMPLETED)
+ 7. Requested priority action items to be updated, Real-time AI integration, and live WebSocket updates. (COMPLETED)
+ 8. Confirmed plan. (COMPLETED)
 
 **Project Health Check:**
-Broken: Playwright browser crashed during the final UI check; frontend FitWallet integration might have unhandled errors.  has typing import errors.
-Mocked: True FCOIN blockchain does not exist, so FCOIN scan results are generated/mocked. FitWallet OTP is returned in the API response or terminal rather than actually sent via email.
+- Broken: Admin and Subscription flows (Pages exist but are not linked to React Router). OTP email delivery (Likely broken due to missing Resend API key).
+- Mocked: FCOIN blockchain is a private mock ecosystem. All other chains (Solana, ETH, BSC) use real data.
 
 **3rd Party Integrations** 
-  • CoinGecko API (Market Data) — Uses public access (no key needed).
-  • Web3 / Solana RPCs — Relies on public nodes in the  /  Python packages.
+  • CoinGecko API (Market Data) — Public access (No key)
+  • DexScreener API (Token Liquidity/Price) — Public access (No key)
+  • Resend (Email OTPs) — requires User API Key
 
 **Testing status**
-  - Testing agent used after significant changes: NO (Standard bash curls/screenshots were used)
+  - Testing agent used after significant changes: YES (, )
   - Troubleshoot agent used after agent stuck in loop: NO
   - Test files created: None
-  - Known regressions: UI Playwright target page/browser closed abruptly during final FitWallet test.
+  - Known regressions: Browser crash on Playwright when testing Mining Page.
 
 **Credentials to test flow:**
-None currently required. User data is locally managed via MongoDB.
+- FitWallet: Any generated email/password.
+- Admin Panel: Profile Name: , Password: , Secret code: .
 
 **What agent forgot to execute**
-The agent noticed  had linting errors (), attempted a search and replace which failed, and then ignored it to rush to task completion. Additionally, actual email integration for the FitWallet OTP flow was noted as a security requirement but skipped.</analysis>
+The agent generated the backend logic and frontend component files for the Subscription tiers and Admin dashboard but completely forgot to import them into  (React Router). Consequently, there is no way to navigate to or test these new pages. The agent also forgot to ask the user to provide their Resend API key for the newly integrated email OTP system.</analysis>
