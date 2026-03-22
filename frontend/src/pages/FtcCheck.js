@@ -12,7 +12,7 @@ import { motion } from 'framer-motion';
 
 export default function FtcCheck() {
   const [contractAddress, setContractAddress] = useState('');
-  const [blockchain, setBlockchain] = useState('ethereum');
+  const [blockchain, setBlockchain] = useState('auto');
   const [isScanning, setIsScanning] = useState(false);
   const [analysis, setAnalysis] = useState(null);
 
@@ -112,6 +112,8 @@ export default function FtcCheck() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="bg-[#0B0C10] border-[#1A1D24]">
+                        <SelectItem value="auto">Auto-Detect</SelectItem>
+                        <SelectItem value="fcoin">FCOIN Blockchain</SelectItem>
                         <SelectItem value="ethereum">Ethereum</SelectItem>
                         <SelectItem value="bsc">BSC</SelectItem>
                         <SelectItem value="polygon">Polygon</SelectItem>

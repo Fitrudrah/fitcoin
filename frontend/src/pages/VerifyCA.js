@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 
 export default function VerifyCA() {
   const [contractAddress, setContractAddress] = useState('');
-  const [blockchain, setBlockchain] = useState('ethereum');
+  const [blockchain, setBlockchain] = useState('fcoin');
   const [isVerifying, setIsVerifying] = useState(false);
   const [result, setResult] = useState(null);
 
@@ -85,6 +85,7 @@ export default function VerifyCA() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="bg-[#0B0C10] border-[#1A1D24]">
+                      <SelectItem value="fcoin">FCOIN Blockchain</SelectItem>
                       <SelectItem value="ethereum">Ethereum</SelectItem>
                       <SelectItem value="bsc">Binance Smart Chain</SelectItem>
                       <SelectItem value="polygon">Polygon</SelectItem>
