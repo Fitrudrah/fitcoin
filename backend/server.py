@@ -233,6 +233,9 @@ async def get_global_data():
         return {}
 
 # FTC Mining Routes
+class MiningClaimRequest(BaseModel):
+    amount: float
+
 @api_router.post("/mining/start", response_model=MiningSession)
 async def start_mining(address: str = Depends(get_current_user)):
     import random
@@ -252,6 +255,57 @@ async def start_mining(address: str = Depends(get_current_user)):
     await db.mining_sessions.insert_one(doc)
     
     return session
+
+@api_router.post("/mining/claim")
+async def claim_mining(request: MiningClaimRequest, address: str = Depends(get_current_user)):
+    """Claim mined FTC to wallet"""
+    import random
+    
+    if request.amount <= 0:
+        raise HTTPException(status_code=400, detail="Invalid amount")
+    
+    # Update user balance
+    result = await db.users.update_one(
+        {"ftc_address": address},
+        {
+            "$inc": {"ftc_balance": request.amount},
+            "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+        }
+    )
+    
+    # Also check _id field
+    if result.modified_count == 0:
+        result = await db.users.update_one(
+            {"_id": address},
+            {
+                "$inc": {"ftc_balance": request.amount},
+                "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+            }
+        )
+    
+    # Record mining session
+    session = MiningSession(
+        wallet_address=address,
+        ftc_mined=request.amount,
+        mining_power=round(random.uniform(50, 150), 2)
+    )
+    
+    doc = session.model_dump()
+    doc['timestamp'] = doc['timestamp'].isoformat()
+    doc['type'] = 'auto_claim'
+    
+    await db.mining_sessions.insert_one(doc)
+    
+    # Get updated balance
+    user = await db.users.find_one({"$or": [{"ftc_address": address}, {"_id": address}]}, {"_id": 0})
+    new_balance = user.get('ftc_balance', 0) if user else request.amount
+    
+    return {
+        "success": True,
+        "claimed_amount": request.amount,
+        "new_balance": new_balance,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
 
 @api_router.get("/mining/stats")
 async def get_mining_stats(address: str = Depends(get_current_user)):

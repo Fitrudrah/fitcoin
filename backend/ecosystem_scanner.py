@@ -15,18 +15,13 @@ class EcosystemScanner:
     ECOSYSTEM_SITES = [
         {
             "name": "Solana Fitness",
-            "url": "https://fcoin-ecosystem.preview.emergentagent.com/",
+            "url": "https://solana-fitness.preview.emergentagent.com/",
             "type": "fitness"
         },
         {
             "name": "FTC Wellness",
-            "url": "https://fcoin-ecosystem.preview.emergentagent.com",
+            "url": "https://ftc-wellness.preview.emergentagent.com",
             "type": "wellness"
-        },
-        {
-            "name": "Future Trade",
-            "url": "https://future-trade-2.emergent.host/",
-            "type": "trading"
         },
         {
             "name": "Hacker Mine FTC",
@@ -37,8 +32,29 @@ class EcosystemScanner:
             "name": "Futurecoin Launch",
             "url": "https://futurecoin-launch.emergent.host/",
             "type": "launch"
+        },
+        {
+            "name": "Futurecoin Exchange",
+            "url": "https://futurecoin-exchange.preview.emergentagent.com/",
+            "type": "exchange"
+        },
+        {
+            "name": "Hacker Mine Explorer",
+            "url": "https://hacker-mine-ftc.emergent.host/explorer",
+            "type": "explorer"
         }
     ]
+    
+    # Known FTC addresses from ecosystem
+    KNOWN_FTC_ADDRESSES = {
+        "5cKaxcoLhjc5A3gUD9nCFRfm69iMiggTHpafz4Gipump": "solana",
+        "FTC2C1C0984A62F0B89B91A102F287D3A57": "fcoin",
+        "FTC6FFD3EF06A3E82679487FB51151E16B1AA": "fcoin",
+        "FTC29D0C14B3B1E39FA53795EE15318338643": "fcoin",
+        "0x8982f34a46594ce3b7f4d5cf34be1df0": "fcoin_block",
+        "0xd56ba6e512fb4b449b8a949bdc30ce86": "fcoin_block",
+        "0xba0cb11830b74e9bbf137c90b21f1cfc": "fcoin_block"
+    }
     
     # Regex patterns for different blockchain addresses
     ADDRESS_PATTERNS = {
