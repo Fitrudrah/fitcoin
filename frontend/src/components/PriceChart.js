@@ -7,15 +7,24 @@ import { Button } from './ui/button';
 const MiniChart = ({ data, color, height = 60 }) => {
   if (!data || data.length === 0) return null;
   
-  const min = Math.min(...data);
-  const max = Math.max(...data);
+  // Filter out invalid values
+  const validData = data.filter(v => typeof v === 'number' && !isNaN(v) && isFinite(v));
+  if (validData.length < 2) return null;
+  
+  const min = Math.min(...validData);
+  const max = Math.max(...validData);
   const range = max - min || 1;
   
-  const points = data.map((value, index) => {
-    const x = (index / (data.length - 1)) * 100;
+  const points = validData.map((value, index) => {
+    const x = (index / (validData.length - 1)) * 100;
     const y = 100 - ((value - min) / range) * 100;
-    return `${x},${y}`;
+    // Ensure no NaN values
+    const safeX = isNaN(x) ? 0 : x;
+    const safeY = isNaN(y) ? 50 : y;
+    return `${safeX.toFixed(2)},${safeY.toFixed(2)}`;
   }).join(' ');
+  
+  if (!points || points.includes('NaN')) return null;
   
   return (
     <svg viewBox="0 0 100 100" className="w-full" style={{ height }} preserveAspectRatio="none">
