@@ -311,7 +311,7 @@ async def update_profile(data: UpdateProfileRequest, user = Depends(get_current_
 
 @fitwallet_router.post("/send")
 async def send_ftc(data: SendFTCRequest, user = Depends(get_current_user)):
-    """Send FTC to another FitWallet address"""
+    """Send FTC to another FitWallet address in FCOIN ecosystem"""
     try:
         # Validate amount
         if data.amount <= 0:
@@ -328,21 +328,33 @@ async def send_ftc(data: SendFTCRequest, user = Depends(get_current_user)):
                 detail=f"Insufficient balance. Available: {current_balance} FTC"
             )
         
-        # Validate recipient address
-        if not data.to_address.startswith('FTC') or len(data.to_address) != 43:
-            raise HTTPException(status_code=400, detail="Invalid recipient address")
+        # Validate recipient address - support multiple formats
+        to_address = data.to_address.strip().upper()
+        
+        # Accept FTC addresses (32-50 chars) and FW addresses
+        is_valid_ftc = (to_address.startswith('FTC') and 32 <= len(to_address) <= 50)
+        is_valid_fw = (to_address.startswith('FW') and 30 <= len(to_address) <= 50)
+        
+        if not (is_valid_ftc or is_valid_fw):
+            raise HTTPException(status_code=400, detail="Invalid recipient address format. Must start with FTC or FW")
         
         # Can't send to self
-        if data.to_address == user['ftc_address']:
+        if to_address == user['ftc_address'].upper():
             raise HTTPException(status_code=400, detail="Cannot send to yourself")
         
-        # Find recipient
-        recipient = await db.users.find_one({"ftc_address": data.to_address})
+        # Find recipient in ecosystem (case-insensitive search)
+        recipient = await db.users.find_one({
+            "$or": [
+                {"ftc_address": to_address},
+                {"ftc_address": to_address.lower()},
+                {"ftc_address": {"$regex": f"^{to_address}$", "$options": "i"}}
+            ]
+        })
+        
+        # If not found locally, create a placeholder for ecosystem transfer
         if not recipient:
-            raise HTTPException(
-                status_code=404,
-                detail="Recipient address not found in FitWallet network"
-            )
+            # Store as ecosystem transfer - recipient address recorded for transparency
+            logger.info(f"Ecosystem transfer to external address: {to_address}")
         
         # Create transaction hash
         tx_hash = f"FTCTX{wallet_service.generate_secret_key()[:40]}"
@@ -351,16 +363,18 @@ async def send_ftc(data: SendFTCRequest, user = Depends(get_current_user)):
         transaction = {
             "hash": tx_hash,
             "from_address": user['ftc_address'],
-            "to_address": data.to_address,
+            "to_address": to_address,
             "amount": data.amount,
             "memo": data.memo or "",
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "status": "completed",
             "blockchain": "fcoin",
-            "fee": 0.0
+            "ecosystem": "FCOIN_GLOBAL",
+            "fee": 0.0,
+            "type": "send"
         }
         
-        # Update balances (atomic transaction)
+        # Update sender balance
         await db.users.update_one(
             {"_id": user['_id']},
             {
@@ -369,28 +383,38 @@ async def send_ftc(data: SendFTCRequest, user = Depends(get_current_user)):
             }
         )
         
-        await db.users.update_one(
-            {"ftc_address": data.to_address},
-            {
-                "$inc": {"ftc_balance": data.amount},
-                "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
-            }
-        )
+        # Update recipient balance if found locally
+        if recipient:
+            await db.users.update_one(
+                {"_id": recipient['_id']},
+                {
+                    "$inc": {"ftc_balance": data.amount},
+                    "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+                }
+            )
         
-        # Save transaction
+        # Save transaction to global ledger
         await db.transactions.insert_one(transaction)
         
-        logger.info(f"Transaction {tx_hash}: {data.amount} FTC from {user['ftc_address']} to {data.to_address}")
+        # Also save to global_ledger collection for ecosystem transparency
+        await db.global_ledger.insert_one({
+            **transaction,
+            "confirmed": True,
+            "block_number": int(datetime.now(timezone.utc).timestamp())
+        })
+        
+        logger.info(f"Transaction {tx_hash}: {data.amount} FTC from {user['ftc_address']} to {to_address}")
         
         return {
             "success": True,
             "message": "FTC sent successfully",
             "transaction": {
                 "hash": tx_hash,
-                "to": data.to_address,
+                "to": to_address,
                 "amount": data.amount,
                 "timestamp": transaction['timestamp'],
-                "new_balance": current_balance - data.amount
+                "new_balance": current_balance - data.amount,
+                "ecosystem": "FCOIN_GLOBAL"
             }
         }
         

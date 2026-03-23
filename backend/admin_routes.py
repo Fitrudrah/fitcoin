@@ -99,6 +99,16 @@ class SubscriptionApproval(BaseModel):
     approved: bool
     admin_note: Optional[str] = ""
 
+class AdminSendFTC(BaseModel):
+    to_address: str
+    amount: float
+    memo: Optional[str] = ""
+
+class AdminMessage(BaseModel):
+    user_email: str
+    subject: str
+    message: str
+
 # Helper functions
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
@@ -372,13 +382,225 @@ async def get_admin_stats():
         active_subscriptions = await db.subscriptions.count_documents({"status": "active"})
         pending_subscriptions = await db.subscriptions.count_documents({"status": "pending"})
         total_mining_sessions = await db.mining_sessions.count_documents({})
+        total_transactions = await db.transactions.count_documents({})
+        total_ftc_supply = 0
+        
+        # Calculate total FTC in circulation
+        pipeline = [{"$group": {"_id": None, "total": {"$sum": "$ftc_balance"}}}]
+        async for doc in db.users.aggregate(pipeline):
+            total_ftc_supply = doc.get("total", 0)
         
         return {
             "total_users": total_users,
             "active_subscriptions": active_subscriptions,
             "pending_subscriptions": pending_subscriptions,
-            "total_mining_sessions": total_mining_sessions
+            "total_mining_sessions": total_mining_sessions,
+            "total_transactions": total_transactions,
+            "total_ftc_supply": round(total_ftc_supply, 4)
         }
     except Exception as e:
         logger.error(f"Get stats error: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to fetch stats")
+
+@admin_router.post("/send-ftc")
+async def admin_send_ftc(data: AdminSendFTC):
+    """Admin sends FTC to any address in ecosystem"""
+    try:
+        import secrets
+        
+        to_address = data.to_address.strip().upper()
+        
+        # Validate address format
+        if not (to_address.startswith('FTC') or to_address.startswith('FW')):
+            raise HTTPException(status_code=400, detail="Invalid address format")
+        
+        if data.amount <= 0 or data.amount > 10000000:
+            raise HTTPException(status_code=400, detail="Invalid amount")
+        
+        # Find recipient
+        recipient = await db.users.find_one({
+            "$or": [
+                {"ftc_address": to_address},
+                {"ftc_address": {"$regex": f"^{to_address}$", "$options": "i"}}
+            ]
+        })
+        
+        # Create transaction hash
+        tx_hash = f"ADMINTX{secrets.token_hex(20).upper()}"
+        
+        # Create transaction record
+        transaction = {
+            "hash": tx_hash,
+            "from_address": "ADMIN_WALLET",
+            "to_address": to_address,
+            "amount": data.amount,
+            "memo": data.memo or "Admin Transfer",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "status": "completed",
+            "blockchain": "fcoin",
+            "ecosystem": "FCOIN_GLOBAL",
+            "type": "admin_send",
+            "fee": 0.0
+        }
+        
+        # Update recipient balance if found
+        if recipient:
+            await db.users.update_one(
+                {"_id": recipient['_id']},
+                {
+                    "$inc": {"ftc_balance": data.amount},
+                    "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+                }
+            )
+        
+        # Save transaction
+        await db.transactions.insert_one(transaction)
+        await db.global_ledger.insert_one({
+            **transaction,
+            "confirmed": True,
+            "block_number": int(datetime.now(timezone.utc).timestamp())
+        })
+        
+        logger.info(f"Admin sent {data.amount} FTC to {to_address}")
+        
+        return {
+            "success": True,
+            "message": f"Successfully sent {data.amount} FTC to {to_address}",
+            "transaction": {
+                "hash": tx_hash,
+                "to": to_address,
+                "amount": data.amount,
+                "timestamp": transaction['timestamp']
+            }
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Admin send FTC error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to send FTC")
+
+@admin_router.post("/message")
+async def send_message_to_user(data: AdminMessage):
+    """Send message to user"""
+    try:
+        # Find user
+        user = await db.users.find_one({"email": data.user_email.lower()})
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        
+        # Create message record
+        message = {
+            "from": "Admin",
+            "to_email": data.user_email.lower(),
+            "to_address": user.get('ftc_address'),
+            "subject": data.subject,
+            "message": data.message,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "read": False,
+            "type": "admin_message"
+        }
+        
+        await db.messages.insert_one(message)
+        
+        logger.info(f"Admin message sent to {data.user_email}")
+        
+        return {
+            "success": True,
+            "message": f"Message sent to {data.user_email}"
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Send message error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to send message")
+
+@admin_router.get("/user/{email}")
+async def get_user_details(email: str):
+    """Get detailed user information with activities"""
+    try:
+        user = await db.users.find_one(
+            {"email": email.lower()},
+            {"password": 0, "secret_key": 0}
+        )
+        
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        
+        user["_id"] = str(user["_id"])
+        
+        # Get user's transactions
+        transactions = await db.transactions.find({
+            "$or": [
+                {"from_address": user.get('ftc_address')},
+                {"to_address": user.get('ftc_address')}
+            ]
+        }, {"_id": 0}).sort("timestamp", -1).limit(50).to_list(50)
+        
+        # Get user's mining sessions
+        mining_sessions = await db.mining_sessions.find({
+            "wallet_address": user["_id"]
+        }, {"_id": 0}).sort("timestamp", -1).limit(20).to_list(20)
+        
+        # Get user's subscription
+        subscription = await db.subscriptions.find_one(
+            {"user_email": email.lower()},
+            {"_id": 0}
+        )
+        
+        # Get messages
+        messages = await db.messages.find({
+            "to_email": email.lower()
+        }, {"_id": 0}).sort("timestamp", -1).limit(20).to_list(20)
+        
+        return {
+            "user": user,
+            "transactions": transactions,
+            "mining_sessions": mining_sessions,
+            "subscription": subscription,
+            "messages": messages,
+            "activity_summary": {
+                "total_transactions": len(transactions),
+                "total_mining_sessions": len(mining_sessions),
+                "total_messages": len(messages)
+            }
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Get user details error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch user details")
+
+@admin_router.get("/transactions")
+async def get_all_transactions():
+    """Get all transactions in ecosystem"""
+    try:
+        transactions = await db.transactions.find(
+            {},
+            {"_id": 0}
+        ).sort("timestamp", -1).limit(500).to_list(500)
+        
+        return {
+            "transactions": transactions,
+            "total": len(transactions)
+        }
+    except Exception as e:
+        logger.error(f"Get transactions error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch transactions")
+
+@admin_router.get("/global-ledger")
+async def get_global_ledger():
+    """Get global blockchain ledger for transparency"""
+    try:
+        ledger = await db.global_ledger.find(
+            {},
+            {"_id": 0}
+        ).sort("timestamp", -1).limit(1000).to_list(1000)
+        
+        return {
+            "ledger": ledger,
+            "total_entries": len(ledger),
+            "ecosystem": "FCOIN_GLOBAL"
+        }
+    except Exception as e:
+        logger.error(f"Get global ledger error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to fetch ledger")

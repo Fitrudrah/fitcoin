@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Home, BarChart3, Zap, Shield, LogOut, Globe, User, Crown, History } from 'lucide-react';
+import { Home, BarChart3, Zap, Shield, LogOut, Globe, User, Crown, History, Settings } from 'lucide-react';
 import { Button } from './ui/button';
 import { useAuth } from '../context/AuthContext';
 
@@ -70,6 +70,12 @@ export default function Navbar() {
               </Button>
             </>
           )}
+          
+          {/* Admin Login Link - Always visible */}
+          <Link to="/admin" className="flex items-center gap-2 text-sm text-[#FF3366] hover:text-[#FF3366]/80 transition-colors border border-[#FF3366]/30 px-2 py-1 rounded">
+            <Settings className="w-4 h-4" />
+            <span className="hidden md:inline">Admin</span>
+          </Link>
         </div>
       </div>
     </nav>
